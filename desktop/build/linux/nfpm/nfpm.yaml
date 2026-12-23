@@ -19,10 +19,16 @@ release: "1"
 contents:
   - src: "./bin/tracivra-desktop"
     dst: "/usr/bin/tracivra-desktop"
+    file_info:
+      mode: 0755
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/512x512/apps/tracivra-desktop.png"
+    file_info:
+      mode: 0644
   - src: "./build/linux/tracivra-desktop.desktop"
     dst: "/usr/share/applications/tracivra-desktop.desktop"
+    file_info:
+      mode: 0644
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

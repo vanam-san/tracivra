@@ -42,6 +42,18 @@ interface Row {
   detail: string
 }
 
+// Names every third party before a check can send anything to it.
+function recipients(id: CheckId): string {
+  const names =
+    id === 'compare'
+      ? app.form.compareWith
+      : id === 'dns'
+        ? [app.form.resolver]
+        : []
+  const outside = names.filter((name) => name !== 'system').map(resolverLabel)
+  return outside.length ? `Sends the target to ${outside.join(', ')}` : ''
+}
+
 function outcome(id: CheckId): Omit<Row, 'id'> {
   if (!app.available(id))
     return {
@@ -54,10 +66,7 @@ function outcome(id: CheckId): Omit<Row, 'id'> {
     return {
       tone: 'neutral',
       status: 'Not run',
-      detail:
-        id === 'compare'
-          ? `Sends the name to ${app.form.compareWith.map(resolverLabel).join(', ')}`
-          : '',
+      detail: recipients(id),
     }
   if (state.status === 'running')
     return {

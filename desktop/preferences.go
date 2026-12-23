@@ -38,7 +38,9 @@ func (p *Preferences) Export(name, content string) (string, error) {
 	if len(content) > maxExportBytes {
 		return "", fmt.Errorf("the report is too large to save")
 	}
-	path, err := application.Get().Dialog.SaveFile().SetFilename(filepath.Base(name)).PromptForSingleSelection()
+	path, err := application.Get().Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Title: "Save report", Filename: filepath.Base(name),
+	}).PromptForSingleSelection()
 	if err != nil || path == "" {
 		return "", err
 	}

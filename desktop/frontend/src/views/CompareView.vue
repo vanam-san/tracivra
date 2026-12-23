@@ -39,6 +39,11 @@ const differs = computed(() =>
   good.value.some((r) => answerKey(r) !== reference.value),
 )
 
+const verdict = computed(() => {
+  if (good.value.length < 2) return 'Not enough answers to compare'
+  return differs.value ? 'Answers differ' : 'Answers match'
+})
+
 function toggle(name: string, on: boolean) {
   app.form.compareWith = app.resolvers.filter((item) =>
     item === name ? on : app.form.compareWith.includes(item),
@@ -139,7 +144,7 @@ function toggle(name: string, on: boolean) {
           DNS query RTT for this one question. This is not ping to the target.
         </p>
       </Panel>
-      <Panel :title="data.summary">
+      <Panel :title="verdict">
         <Table>
           <TableHeader>
             <TableRow>

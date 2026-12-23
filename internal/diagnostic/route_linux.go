@@ -26,7 +26,7 @@ func probeHop(ctx context.Context, address netip.Addr, payload []byte, ttl, sequ
 	}
 	fd, err := unix.Socket(family, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, protocol)
 	if err != nil {
-		return hopReply{}, fmt.Errorf("ICMP socket unavailable; check OS ping permissions: %w", err)
+		return hopReply{}, fmt.Errorf("%w: %w", ErrICMPUnavailable, err)
 	}
 	defer unix.Close(fd)
 	var to unix.Sockaddr

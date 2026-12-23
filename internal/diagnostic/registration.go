@@ -293,3 +293,10 @@ func dialPublic(ctx context.Context, network, address string) (net.Conn, error) 
 }
 
 var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
+
+// IsRegistrationNotFound reports an explicit "no such record" from RDAP. Other
+// failures are not evidence that a domain is available.
+func IsRegistrationNotFound(err error) bool {
+	var failure httpStatusError
+	return errors.As(err, &failure) && failure == http.StatusNotFound
+}

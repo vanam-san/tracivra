@@ -81,7 +81,7 @@ func sendEcho(ctx context.Context, address netip.Addr, payload []byte, ttl uint8
 	}
 	handle, _, err := open.Call()
 	if handle == 0 || handle == uintptr(windows.InvalidHandle) {
-		return echoReply{}, false, fmt.Errorf("open Windows ICMP handle: %w", err)
+		return echoReply{}, false, fmt.Errorf("%w: %w", ErrICMPUnavailable, err)
 	}
 	defer icmpClose.Call(handle)
 	buffer := make([]byte, len(payload)+128)
@@ -122,7 +122,7 @@ func sendEcho(ctx context.Context, address netip.Addr, payload []byte, ttl uint8
 			return echoReply{}, true, errEchoTimeout
 		}
 		if err == windows.ERROR_ACCESS_DENIED || err == windows.ERROR_INVALID_PARAMETER {
-			return echoReply{}, false, fmt.Errorf("Windows ICMP unavailable: %w", err)
+			return echoReply{}, false, fmt.Errorf("%w: %w", ErrICMPUnavailable, err)
 		}
 		return echoReply{}, true, fmt.Errorf("Windows ICMP: %w", err)
 	}

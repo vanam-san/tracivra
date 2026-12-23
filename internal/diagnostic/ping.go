@@ -252,4 +252,7 @@ func formatRTT(value time.Duration) string {
 	return value.Round(time.Microsecond).String()
 }
 
+// ErrICMPUnavailable means the OS refused ICMP. It says nothing about the target.
+var ErrICMPUnavailable = errors.New("ICMP socket unavailable; check OS ping permissions")
+
 var errEchoTimeout = errors.New("timeout")

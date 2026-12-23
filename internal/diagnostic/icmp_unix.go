@@ -26,7 +26,7 @@ func echo(ctx context.Context, address netip.Addr, payload []byte, sequence int)
 	}
 	conn, err := icmp.ListenPacket(network, bind)
 	if err != nil {
-		return 0, false, fmt.Errorf("ICMP socket unavailable; check OS ping permissions: %w", err)
+		return 0, false, fmt.Errorf("%w: %w", ErrICMPUnavailable, err)
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })

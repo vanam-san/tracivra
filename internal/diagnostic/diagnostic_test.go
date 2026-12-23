@@ -11,7 +11,7 @@ import (
 
 	"github.com/miekg/dns"
 
-	"hostprobe/internal/target"
+	"tracivra/internal/target"
 )
 
 func TestDNSWireFallbackAndStatus(t *testing.T) {
@@ -117,8 +117,8 @@ func TestPingSummaryWithLostProbe(t *testing.T) {
 }
 
 func TestNativeICMPLoopback(t *testing.T) {
-	if os.Getenv("HOSTPROBE_TEST_ICMP") != "1" {
-		t.Skip("set HOSTPROBE_TEST_ICMP=1 to exercise the host's native ICMP backend")
+	if os.Getenv("TRACIVRA_TEST_ICMP") != "1" {
+		t.Skip("set TRACIVRA_TEST_ICMP=1 to exercise the host's native ICMP backend")
 	}
 	for _, address := range []string{"127.0.0.1", "::1"} {
 		t.Run(address, func(t *testing.T) {

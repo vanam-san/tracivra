@@ -7,9 +7,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 
-	"hostprobe/internal/config"
-	"hostprobe/internal/target"
-	"hostprobe/internal/ui"
+	"tracivra/internal/config"
+	"tracivra/internal/target"
+	"tracivra/internal/ui"
 )
 
 var version = "1.0.0-dev"
@@ -17,7 +17,7 @@ var version = "1.0.0-dev"
 func New() *cobra.Command {
 	var debug bool
 	command := &cobra.Command{
-		Use:           "hostprobe [target]",
+		Use:           "tracivra [target]",
 		Short:         "Inspect a domain or IP from your terminal",
 		Version:       version,
 		Args:          cobra.MaximumNArgs(1),
@@ -44,7 +44,7 @@ func New() *cobra.Command {
 		},
 	}
 	command.Flags().BoolVar(&debug, "debug", false, "Log startup diagnostics to stderr")
-	command.AddCommand(dnsCommand(), registrationCommand(false), registrationCommand(true), pingCommand(), pingResolversCommand())
+	command.AddCommand(dnsCommand(), registrationCommand(false), registrationCommand(true), pingCommand(), pingResolversCommand(), traceCommand(), healthCommand(), tcpCommand())
 	command.AddCommand(&cobra.Command{
 		Use:   "validate <target>",
 		Short: "Normalize a target without making a network request",

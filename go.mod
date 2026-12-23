@@ -1,4 +1,4 @@
-module hostprobe
+module tracivra
 
 go 1.25.0
 

@@ -1,7 +1,7 @@
-# Vanam HostProbe — Project Specification
+# Vanam Tracivra — Project Specification
 
-**Product name:** Vanam HostProbe  
-**Suggested command/binary:** `hostprobe`  
+**Product name:** Vanam Tracivra  
+**Suggested command/binary:** `tracivra`  
 **Product type:** Cross-platform domain/IP lookup and reachability workbench  
 **Target OS:** Windows 10/11, Linux, macOS  
 **Primary language:** Go  
@@ -12,13 +12,13 @@
 
 ## 0. Instructions for Claude Code / Codex
 
-You are the senior Go engineer implementing **Vanam HostProbe (`hostprobe`)**. Read this specification before changing files.
+You are the senior Go engineer implementing **Vanam Tracivra (`tracivra`)**. Read this specification before changing files.
 
 1. Inspect the repository and existing code before making changes. If it is empty, initialize a clean Go module and create the structure described below.
 2. Create `PLAN.md` before implementation. Record the architecture, dependency choices, platform-specific ping decisions, milestones, risks, and test strategy. Then implement Milestone 0; do not stop after writing the plan.
 3. Work in small, compiling increments. Run `gofmt`, `go test ./...`, `go vet ./...`, and native builds after meaningful changes. Add linting once configured.
 4. Do not fabricate DNS records, WHOIS/RDAP fields, ping replies, latency values, resolver status, or registration data. Represent unavailable, filtered, redacted, unsupported, timed-out, and not-found states distinctly.
-5. Do not claim that a public DNS provider pings a target on the user's behalf. DNS queries sent to Google/Cloudflare/Quad9 measure the client's DNS-query round-trip time to that resolver. ICMP ping is sent from the machine running HostProbe to the target. These are separate measurements and must be labelled separately in UI and output.
+5. Do not claim that a public DNS provider pings a target on the user's behalf. DNS queries sent to Google/Cloudflare/Quad9 measure the client's DNS-query round-trip time to that resolver. ICMP ping is sent from the machine running Tracivra to the target. These are separate measurements and must be labelled separately in UI and output.
 6. Public resolver comparison must be opt-in per query or clearly indicated in settings. Do not silently send user-entered hostnames to third-party DNS providers. Show which resolver(s) will receive the query.
 7. Prefer RDAP for domain/IP registration lookup, using the IANA bootstrap registries to find the authoritative service. Offer classic WHOIS over TCP port 43 as a fallback when RDAP is unavailable or when the user explicitly requests raw WHOIS. Do not hardcode one universal RDAP or WHOIS server.
 8. Keep platform-specific ICMP implementations behind an interface. Do not rely on parsing the output of the host operating system's `ping` command as the primary implementation. A TCP-connect test may be offered as a separate fallback, but never label it ICMP ping.
@@ -33,7 +33,7 @@ You are the senior Go engineer implementing **Vanam HostProbe (`hostprobe`)**. R
 
 ## 1. Product vision
 
-HostProbe is a focused, single-target investigation tool. A user enters a domain name, hostname, IPv4 address, or IPv6 address and can quickly answer:
+Tracivra is a focused, single-target investigation tool. A user enters a domain name, hostname, IPv4 address, or IPv6 address and can quickly answer:
 
 - What DNS records does this name have?
 - Do Google Public DNS, Cloudflare, Quad9, and my system resolver return the same answer?
@@ -42,7 +42,7 @@ HostProbe is a focused, single-target investigation tool. A user enters a domain
 - Can my machine reach the host with ICMP, and what are the latency and packet-loss statistics?
 - If the target is a domain, which resolved IP address is being pinged?
 
-HostProbe combines three primary workflows:
+Tracivra combines three primary workflows:
 
 1. **DNS Lookup & Resolver Compare** — query DNS record types using the system resolver or selected public resolvers.
 2. **Registration Lookup** — RDAP-first domain and IP registration lookup, with legacy WHOIS fallback.
@@ -63,7 +63,7 @@ HostProbe combines three primary workflows:
 3. **Measurements must be honest:** resolver RTT, ICMP RTT, and TCP-connect time are different metrics.
 4. **Privacy by default:** no telemetry, no background lookups, no persistent query history by default.
 5. **Least privilege:** ordinary lookups should work as a standard user; explain when ICMP permissions or OS policy prevent ping.
-6. **Read-only:** HostProbe does not modify DNS settings, network configuration, or domain registration.
+6. **Read-only:** Tracivra does not modify DNS settings, network configuration, or domain registration.
 7. **Fast and keyboard-first:** responsive TUI, cancellable tasks, clear progress and error states.
 
 ---
@@ -72,7 +72,7 @@ HostProbe combines three primary workflows:
 
 The phrase “ping from Google DNS / Cloudflare DNS” is technically ambiguous. Google Public DNS (`8.8.8.8`) and Cloudflare DNS (`1.1.1.1`) are recursive DNS resolvers; they answer DNS questions. They do not provide a general-purpose feature that sends ICMP ping packets from their infrastructure to an arbitrary user-entered host.
 
-HostProbe must provide these separate tests:
+Tracivra must provide these separate tests:
 
 ### A. Public DNS resolver response test
 
@@ -142,9 +142,9 @@ A true test originating from remote locations requires a remote probe service, u
 
 | OS | Architectures | Artifact |
 |---|---|---|
-| Windows 10/11 | amd64, arm64 | `hostprobe.exe` in `.zip` |
-| Linux | amd64, arm64 | `hostprobe` in `.tar.gz` |
-| macOS | amd64, arm64 | `hostprobe` in `.tar.gz` |
+| Windows 10/11 | amd64, arm64 | `tracivra.exe` in `.zip` |
+| Linux | amd64, arm64 | `tracivra` in `.tar.gz` |
+| macOS | amd64, arm64 | `tracivra` in `.tar.gz` |
 
 Native CI jobs must execute tests on Windows, Linux, and macOS. Cross-compilation alone is not proof of runtime compatibility.
 
@@ -175,7 +175,7 @@ Use a compact terminal-first UI with a persistent target field and top-level tab
 - `Ping`
 - `Settings / Help`
 
-The title bar should show `HOSTPROBE`, current target, and a status indicator. Use the shared Bubble Tea/Lip Gloss visual language, but do not rely on color alone to communicate success or errors.
+The title bar should show `TRACIVRA`, current target, and a status indicator. Use the shared Bubble Tea/Lip Gloss visual language, but do not rely on color alone to communicate success or errors.
 
 ### Overview screen
 
@@ -291,32 +291,32 @@ Suggested commands:
 
 ```bash
 # Launch the interactive TUI
-hostprobe
-hostprobe example.com
-hostprobe 1.1.1.1
+tracivra
+tracivra example.com
+tracivra 1.1.1.1
 
 # DNS lookup
-hostprobe dns example.com --type A --resolver system
-hostprobe dns example.com --type AAAA --resolver cloudflare
-hostprobe dns example.com --type MX --resolver google --json
+tracivra dns example.com --type A --resolver system
+tracivra dns example.com --type AAAA --resolver cloudflare
+tracivra dns example.com --type MX --resolver google --json
 
 # Compare answers from public resolvers
-hostprobe dns compare example.com --type A --providers google,cloudflare,quad9
+tracivra dns compare example.com --type A --providers google,cloudflare,quad9
 
 # Registration information (RDAP-first, WHOIS fallback)
-hostprobe registration example.com
-hostprobe registration 1.1.1.1 --json
-hostprobe whois example.com --raw
+tracivra registration example.com
+tracivra registration 1.1.1.1 --json
+tracivra whois example.com --raw
 
 # Local ICMP ping to a supplied IP or domain
-hostprobe ping example.com --resolver cloudflare --count 10
-hostprobe ping 1.1.1.1 --count 20 --interval 1s
+tracivra ping example.com --resolver cloudflare --count 10
+tracivra ping 1.1.1.1 --count 20 --interval 1s
 
 # Ping public resolver IPs directly from this machine
-hostprobe ping-resolvers --providers google,cloudflare,quad9 --count 5
+tracivra ping-resolvers --providers google,cloudflare,quad9 --count 5
 
 # DNS query RTT repeated samples (not ICMP)
-hostprobe dns benchmark example.com --type A --providers google,cloudflare --samples 10 --json
+tracivra dns benchmark example.com --type A --providers google,cloudflare --samples 10 --json
 ```
 
 CLI requirements:
@@ -357,9 +357,9 @@ Use a modular, layered architecture. Keep the UI independent of DNS protocol det
 ### Suggested repository structure
 
 ```text
-hostprobe/
+tracivra/
 ├── cmd/
-│   └── hostprobe/
+│   └── tracivra/
 │       └── main.go
 ├── internal/
 │   ├── app/
@@ -669,7 +669,7 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 
 ## 16. Suggested README positioning
 
-> **Vanam HostProbe** is a cross-platform Go toolkit for quick domain and IP investigations. Look up DNS records, compare answers and response times across public resolvers, inspect domain/IP registration data through RDAP with WHOIS fallback, and measure local ICMP reachability—all from one keyboard-driven terminal interface.
+> **Vanam Tracivra** is a cross-platform Go toolkit for quick domain and IP investigations. Look up DNS records, compare answers and response times across public resolvers, inspect domain/IP registration data through RDAP with WHOIS fallback, and measure local ICMP reachability—all from one keyboard-driven terminal interface.
 
 Suggested tags: `go`, `golang`, `bubbletea`, `tui`, `dns`, `rdap`, `whois`, `icmp`, `ping`, `networking`, `cross-platform`, `windows`, `linux`, `macos`.
 

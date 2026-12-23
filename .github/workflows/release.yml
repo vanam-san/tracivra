@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: hostprobe-release
+  group: tracivra-release
   cancel-in-progress: false
 
 jobs:
@@ -66,16 +66,16 @@ jobs:
           go test ./...
           go vet ./...
           mkdir -p dist
-          for os in windows linux darwin; do
+          for os in windows linux; do
             for arch in amd64 arm64; do
-              binary=hostprobe
-              archive="hostprobe-${RELEASE_TAG}-${os}-${arch}"
+              binary=tracivra
+              archive="tracivra-${RELEASE_TAG}-${os}-${arch}"
               if [[ "$os" == windows ]]; then
-                binary=hostprobe.exe
+                binary=tracivra.exe
               fi
               CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -ldflags="-s -w -X hostprobe/internal/cli.version=${RELEASE_TAG#v}" \
-                -o "dist/$binary" ./cmd/hostprobe
+                -ldflags="-s -w -X tracivra/internal/cli.version=${RELEASE_TAG#v}" \
+                -o "dist/$binary" ./cmd/tracivra
               if [[ "$os" == windows ]]; then
                 (cd dist && zip -q "$archive.zip" "$binary")
               else
@@ -111,4 +111,4 @@ jobs:
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREVIOUS_TAG" "$RELEASE_TAG" >> release-notes.md
           fi
           gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" \
-            --title "HostProbe $RELEASE_TAG" --notes-file release-notes.md
+            --title "Tracivra $RELEASE_TAG" --notes-file release-notes.md

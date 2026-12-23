@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,8 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"hostprobe/internal/diagnostic"
-	"hostprobe/internal/target"
+	"tracivra/internal/diagnostic"
+	"tracivra/internal/target"
 )
 
 func dnsCommand() *cobra.Command {
@@ -37,8 +39,8 @@ func dnsCommand() *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&kind, "type", "", "Record type (A for a hostname, PTR for an IP by default)")
-	command.Flags().StringVar(&resolver, "resolver", "system", "System, google, cloudflare, quad9, or an IP endpoint")
-	command.Flags().StringVar(&transport, "transport", "udp", "UDP or TCP for public and custom resolvers")
+	command.Flags().StringVar(&resolver, "resolver", "system", "system, google, cloudflare, quad9, an IP endpoint, or an https:// address with doh")
+	command.Flags().StringVar(&transport, "transport", "udp", "udp, tcp, dot, or doh for public and custom resolvers")
 	command.Flags().BoolVar(&asJSON, "json", false, "Write JSON output")
 	var compareKind string
 	var compareJSON bool
@@ -76,7 +78,7 @@ func dnsCommand() *cobra.Command {
 	compare.Flags().StringVar(&compareKind, "type", "", "Record type")
 	compare.Flags().StringSliceVar(&providers, "providers", nil, "Recipients, e.g. google,cloudflare,quad9")
 	compare.Flags().BoolVar(&compareJSON, "json", false, "Write JSON output")
-	command.AddCommand(compare, benchmarkCommand())
+	command.AddCommand(compare, benchmarkCommand(), delegationCommand())
 	return command
 }
 
@@ -214,6 +216,9 @@ func pingCommand() *cobra.Command {
 				return err
 			}
 			result, err := diagnostic.Ping(cmd.Context(), t, options)
+			if errors.Is(err, context.Canceled) && options.Continuous {
+				err = nil
+			}
 			if err == nil || result.Sent > 0 {
 				if writeErr := writeResult(cmd, result, asJSON); writeErr != nil {
 					return writeErr
@@ -226,6 +231,7 @@ func pingCommand() *cobra.Command {
 		},
 	}
 	command.Flags().IntVar(&options.Count, "count", options.Count, "Number of probes")
+	command.Flags().BoolVar(&options.Continuous, "continuous", false, "Ping until Ctrl+C, then print the summary")
 	command.Flags().DurationVar(&options.Interval, "interval", options.Interval, "Delay between probes")
 	command.Flags().DurationVar(&options.Timeout, "timeout", options.Timeout, "Timeout per probe")
 	command.Flags().IntVar(&options.Size, "size", options.Size, "ICMP payload bytes")

@@ -1,6 +1,6 @@
-# Vanam HostProbe
+# Vanam Tracivra
 
-Read [HOSTPROBE_PROJECT_SPEC.md](HOSTPROBE_PROJECT_SPEC.md) before implementing changes. It defines the product scope, architecture, milestones, and acceptance criteria. HostProbe is a Go CLI and Bubble Tea TUI for single-target DNS, registration, and local reachability diagnostics.
+Read [TRACIVRA_PROJECT_SPEC.md](TRACIVRA_PROJECT_SPEC.md) before implementing changes. It defines the product scope, architecture, milestones, and acceptance criteria. Tracivra is a Go CLI and Bubble Tea TUI for single-target DNS, registration, and local reachability diagnostics.
 
 ## Build order
 
@@ -25,7 +25,7 @@ After the Go module exists, format changed Go files with `gofmt -w`, then run th
 ```text
 go test ./...
 go vet ./...
-go build ./cmd/hostprobe
+go build ./cmd/tracivra
 ```
 
 Keep routine tests deterministic with fixtures, local test servers, and injected fake services. Run tests and builds on native Windows, Linux, and macOS CI runners. Use cross-compilation to verify additional build targets and native runs to verify runtime behavior. At each milestone, report what changed, checks run, known limitations, and the next milestone.

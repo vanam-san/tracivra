@@ -3,13 +3,14 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"hostprobe/internal/diagnostic"
-	"hostprobe/internal/target"
+	"tracivra/internal/diagnostic"
+	"tracivra/internal/target"
 )
 
 var tabs = [...]string{"Overview", "DNS Lookup", "Resolver Compare", "Registration", "Ping", "Settings / Help"}
@@ -54,6 +55,9 @@ func readPingEvent(events <-chan tea.Msg) tea.Cmd {
 
 func New(initial, resolver string) tea.Model {
 	m := model{input: []rune(initial), resolver: resolver, editing: initial == ""}
+	if index := slices.Index(resolvers[:], resolver); index > 0 {
+		m.lookupResolver = index
+	}
 	if initial != "" {
 		m.validate()
 	}
@@ -296,7 +300,7 @@ func (m *model) validate() {
 
 func (m model) View() string {
 	var screen strings.Builder
-	fmt.Fprintf(&screen, "HOSTPROBE\n\nTarget: %s", string(m.input))
+	fmt.Fprintf(&screen, "TRACIVRA\n\nTarget: %s", string(m.input))
 	if m.editing {
 		screen.WriteString("_")
 	}

@@ -2,6 +2,7 @@ package diagnostic
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -12,31 +13,49 @@ import (
 
 	"github.com/miekg/dns"
 
-	"hostprobe/internal/target"
+	"tracivra/internal/target"
 )
 
-var providers = map[string]string{
-	"google": "8.8.8.8:53", "cloudflare": "1.1.1.1:53", "quad9": "9.9.9.9:53",
+type provider struct{ address, host string }
+
+// The registry is the only place that names public resolver endpoints.
+var providers = map[string]provider{
+	"google":     {"8.8.8.8", "dns.google"},
+	"cloudflare": {"1.1.1.1", "cloudflare-dns.com"},
+	"quad9":      {"9.9.9.9", "dns.quad9.net"},
 }
 
-func ResolverIP(provider string) (netip.Addr, bool) {
-	endpoint, ok := providers[provider]
+func ResolverIP(name string) (netip.Addr, bool) {
+	entry, ok := providers[name]
 	if !ok {
 		return netip.Addr{}, false
 	}
-	return netip.MustParseAddrPort(endpoint).Addr(), true
+	return netip.MustParseAddr(entry.address), true
+}
+
+// DNSRecord is one answer split into its presentation fields. TTL is -1 when
+// the operating system resolver does not expose it.
+type DNSRecord struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	TTL   int64  `json:"ttl"`
+	Value string `json:"value"`
 }
 
 type DNSResult struct {
-	Resolver string   `json:"resolver"`
-	Endpoint string   `json:"endpoint,omitempty"`
-	Query    string   `json:"query"`
-	Type     string   `json:"type"`
-	Status   string   `json:"status"`
-	Network  string   `json:"transport"`
-	RTT      string   `json:"rtt"`
-	Answers  []string `json:"answers"`
-	Error    string   `json:"error,omitempty"`
+	Resolver  string      `json:"resolver"`
+	Endpoint  string      `json:"endpoint,omitempty"`
+	Query     string      `json:"query"`
+	Type      string      `json:"type"`
+	Status    string      `json:"status"`
+	Network   string      `json:"transport"`
+	RTT       string      `json:"rtt"`
+	Answers   []string    `json:"answers"`
+	Error     string      `json:"error,omitempty"`
+	Records   []DNSRecord `json:"records,omitempty"`
+	RTTMillis float64     `json:"rtt_ms"`
+	// Validated is the resolver's own DNSSEC claim (the AD bit), not a local check.
+	Validated bool `json:"resolver_validated,omitempty"`
 }
 
 func (r DNSResult) String() string {
@@ -61,9 +80,29 @@ func (r DNSResult) String() string {
 	return strings.Join(lines, "\n")
 }
 
-func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport string) (result DNSResult) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+// DNSOptions selects who receives the question and how it travels.
+type DNSOptions struct {
+	Resolver  string
+	Transport string
+	Timeout   time.Duration
+}
+
+const defaultDNSTimeout = 5 * time.Second
+
+func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport string) DNSResult {
+	return QueryDNS(ctx, t, record, DNSOptions{Resolver: resolver, Transport: transport})
+}
+
+// QueryDNS asks one resolver one question and keeps the outcome distinct:
+// response codes, timeouts, cancellation, and invalid input all differ.
+func QueryDNS(ctx context.Context, t target.Target, record string, options DNSOptions) (result DNSResult) {
+	timeout := options.Timeout
+	if timeout <= 0 || timeout > time.Minute {
+		timeout = defaultDNSTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	resolver, transport := options.Resolver, options.Transport
 	name := t.Name
 	record = strings.ToUpper(record)
 	if t.IP.IsValid() {
@@ -76,7 +115,14 @@ func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport
 	}
 	result = DNSResult{Resolver: resolver, Query: name, Type: record, Network: transport, Status: "OK"}
 	started := time.Now()
-	defer func() { result.RTT = time.Since(started).Round(time.Microsecond).String() }()
+	var elapsed time.Duration
+	defer func() {
+		if elapsed == 0 {
+			elapsed = time.Since(started)
+		}
+		result.RTT = elapsed.Round(time.Microsecond).String()
+		result.RTTMillis = millis(elapsed)
+	}()
 
 	kind, known := dns.StringToType[record]
 	if !known || !slices.Contains(supportedTypes, kind) || (t.IP.IsValid() && kind != dns.TypePTR) || (!t.IP.IsValid() && kind == dns.TypePTR) {
@@ -86,24 +132,11 @@ func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport
 	if resolver == "system" {
 		result.Network = "OS resolver"
 		result.Answers, result.Error, result.Status = systemDNS(ctx, name, record)
-		return
-	}
-	if transport != "udp" && transport != "tcp" {
-		result.Status, result.Error = "invalid input", "Transport must be udp or tcp"
-		return
-	}
-	endpoint, known := providers[resolver]
-	if !known {
-		if ip, err := netip.ParseAddr(resolver); err == nil {
-			endpoint = net.JoinHostPort(ip.String(), "53")
-		} else if address, err := netip.ParseAddrPort(resolver); err == nil && address.Port() != 0 {
-			endpoint = address.String()
-		} else {
-			result.Status, result.Error = "invalid input", "Select system, google, cloudflare, quad9, or an IP endpoint"
-			return
+		for _, value := range result.Answers {
+			result.Records = append(result.Records, DNSRecord{Name: name, Type: record, TTL: -1, Value: value})
 		}
+		return
 	}
-	result.Endpoint = endpoint
 	query := dns.Fqdn(name)
 	if kind == dns.TypePTR {
 		var err error
@@ -113,13 +146,22 @@ func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport
 			return
 		}
 	}
-	request := new(dns.Msg).SetQuestion(query, kind)
-	client := &dns.Client{Net: transport, Timeout: 5 * time.Second}
-	reply, _, err := client.ExchangeContext(ctx, request, endpoint)
-	if err == nil && matchesQuestion(reply, query, kind) && reply.Truncated && transport == "udp" {
-		client.Net, result.Network = "tcp", "udp → tcp"
-		reply, _, err = client.ExchangeContext(ctx, request, endpoint)
+	upstream, err := newUpstream(resolver, transport)
+	if err != nil {
+		result.Status, result.Error = "invalid input", err.Error()
+		return
 	}
+	result.Endpoint = upstream.endpoint
+	request := new(dns.Msg).SetQuestion(query, kind)
+	request.AuthenticatedData = true
+	request.SetEdns0(1232, false)
+	started = time.Now()
+	reply, err := upstream.exchange(ctx, request)
+	if err == nil && matchesQuestion(reply, query, kind) && reply.Truncated && transport == "udp" {
+		upstream.network, result.Network = "tcp", "udp → tcp"
+		reply, err = upstream.exchange(ctx, request)
+	}
+	elapsed = time.Since(started)
 	if err != nil {
 		result.Error, result.Status = err.Error(), networkStatus(err)
 		return
@@ -128,17 +170,35 @@ func LookupDNS(ctx context.Context, t target.Target, record, resolver, transport
 		result.Status, result.Error = "invalid response", "DNS reply did not match the question or remained truncated"
 		return
 	}
-	result.Status = dns.RcodeToString[reply.Rcode]
-	if result.Status == "" {
-		result.Status = fmt.Sprintf("RCODE %d", reply.Rcode)
-	}
+	result.Status = rcode(reply)
+	result.Validated = reply.AuthenticatedData
 	for _, answer := range reply.Answer {
 		result.Answers = append(result.Answers, answer.String())
+		result.Records = append(result.Records, newRecord(answer))
 	}
 	return
 }
 
-var supportedTypes = []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeCNAME, dns.TypeMX, dns.TypeNS, dns.TypeTXT, dns.TypeSOA, dns.TypePTR, dns.TypeSRV, dns.TypeCAA}
+func rcode(reply *dns.Msg) string {
+	if name := dns.RcodeToString[reply.Rcode]; name != "" {
+		return name
+	}
+	return fmt.Sprintf("RCODE %d", reply.Rcode)
+}
+
+func newRecord(rr dns.RR) DNSRecord {
+	header := rr.Header()
+	return DNSRecord{
+		Name: header.Name, Type: dns.TypeToString[header.Rrtype], TTL: int64(header.Ttl),
+		Value: strings.TrimSpace(strings.TrimPrefix(rr.String(), header.String())),
+	}
+}
+
+func millis(value time.Duration) float64 {
+	return float64(value.Microseconds()) / 1000
+}
+
+var supportedTypes = []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeCNAME, dns.TypeMX, dns.TypeNS, dns.TypeTXT, dns.TypeSOA, dns.TypePTR, dns.TypeSRV, dns.TypeCAA, dns.TypeHTTPS, dns.TypeSVCB, dns.TypeDS, dns.TypeDNSKEY}
 
 func matchesQuestion(reply *dns.Msg, name string, kind uint16) bool {
 	return reply.Response && reply.Opcode == dns.OpcodeQuery && len(reply.Question) == 1 &&
@@ -146,6 +206,15 @@ func matchesQuestion(reply *dns.Msg, name string, kind uint16) bool {
 }
 
 func CompareDNS(ctx context.Context, t target.Target, record string, resolvers []string) []DNSResult {
+	options := make([]DNSOptions, len(resolvers))
+	for i, resolver := range resolvers {
+		options[i] = DNSOptions{Resolver: resolver, Transport: "udp"}
+	}
+	return CompareDNSWith(ctx, t, record, options)
+}
+
+// CompareDNSWith sends the same question to each resolver, at most four at once.
+func CompareDNSWith(ctx context.Context, t target.Target, record string, resolvers []DNSOptions) []DNSResult {
 	results := make([]DNSResult, len(resolvers))
 	var workers sync.WaitGroup
 	limit := make(chan struct{}, 4)
@@ -153,7 +222,7 @@ func CompareDNS(ctx context.Context, t target.Target, record string, resolvers [
 		limit <- struct{}{}
 		workers.Go(func() {
 			defer func() { <-limit }()
-			results[i] = LookupDNS(ctx, t, record, resolver, "udp")
+			results[i] = QueryDNS(ctx, t, record, resolver)
 		})
 	}
 	workers.Wait()
@@ -262,10 +331,11 @@ func systemDNS(ctx context.Context, name, record string) ([]string, string, stri
 }
 
 func networkStatus(err error) string {
-	if timeout, ok := err.(net.Error); ok && timeout.Timeout() || err == context.DeadlineExceeded {
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() || errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
 	}
-	if err == context.Canceled {
+	if errors.Is(err, context.Canceled) {
 		return "cancelled"
 	}
 	return "network error"

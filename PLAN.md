@@ -1,4 +1,4 @@
-# HostProbe implementation plan
+# Tracivra implementation plan
 
 1. Establish a portable Go executable with Cobra for CLI parsing and Bubble Tea for terminal interaction. Keep target parsing independent of both entry points. Use Go's structured logging and platform config directory. Use x/net/idna for internationalized hostnames, and pin dependencies with checksums.
 2. Add cancellable DNS services behind the application boundary, with local fixtures covering UDP, TCP fallback, and resolver differences.

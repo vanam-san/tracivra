@@ -15,18 +15,19 @@ import (
 	"strings"
 	"time"
 
-	"hostprobe/internal/target"
+	"tracivra/internal/target"
 )
 
 const maxRegistrationBytes = 2 << 20
 
 type RegistrationResult struct {
-	Protocol string          `json:"protocol"`
-	Source   string          `json:"source"`
-	Elapsed  string          `json:"elapsed"`
-	Notice   string          `json:"notice,omitempty"`
-	RDAP     json.RawMessage `json:"rdap,omitempty"`
-	WHOIS    string          `json:"whois,omitempty"`
+	Protocol string               `json:"protocol"`
+	Source   string               `json:"source"`
+	Elapsed  string               `json:"elapsed"`
+	Notice   string               `json:"notice,omitempty"`
+	RDAP     json.RawMessage      `json:"rdap,omitempty"`
+	WHOIS    string               `json:"whois,omitempty"`
+	Details  *RegistrationDetails `json:"details,omitempty"`
 }
 
 func (r RegistrationResult) String() string {
@@ -68,6 +69,9 @@ func Registration(ctx context.Context, t target.Target, whoisOnly bool) (result 
 	}
 	result.Protocol = "WHOIS"
 	result.Source, result.WHOIS, err = whois(ctx, t)
+	if err == nil {
+		result.Details = parseWhois(result.WHOIS)
+	}
 	return
 }
 
@@ -123,7 +127,7 @@ func rdap(ctx context.Context, t target.Target) (RegistrationResult, error) {
 	if err := json.Unmarshal(raw, &object); err != nil || object == nil || len(object["objectClassName"]) == 0 {
 		return RegistrationResult{}, fmt.Errorf("invalid RDAP response")
 	}
-	return RegistrationResult{Protocol: "RDAP", Source: source, RDAP: raw}, nil
+	return RegistrationResult{Protocol: "RDAP", Source: source, RDAP: raw, Details: parseRDAP(raw)}, nil
 }
 
 func bootstrapEndpoint(services [][][]string, t target.Target) string {

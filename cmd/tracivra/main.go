@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/signal"
 
-	"hostprobe/internal/cli"
+	"tracivra/internal/cli"
 )
 
 func main() {

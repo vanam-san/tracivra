@@ -1,39 +1,39 @@
-# Vanam HostProbe
+# Vanam Tracivra
 
-HostProbe is a terminal workbench for domain and IP diagnostics. Look up DNS records, compare public resolvers, inspect RDAP or WHOIS registration data, and measure ICMP reachability from your machine.
+Tracivra is a terminal workbench for domain and IP diagnostics. Look up DNS records, compare public resolvers, inspect RDAP or WHOIS registration data, and measure ICMP reachability from your machine.
 
 ## Screenshots
 
-![HostProbe terminal overview with example.com validated](docs/screenshots/overview.png)
+![Tracivra terminal overview with example.com validated](docs/screenshots/overview.png)
 
-![PowerShell showing HostProbe normalize an internationalized hostname and an IPv6 address](docs/screenshots/validation.png)
+![PowerShell showing Tracivra normalize an internationalized hostname and an IPv6 address](docs/screenshots/validation.png)
 
-## Run HostProbe
+## Run Tracivra
 
 ### From a release
 
 1. Open the repository’s **Releases** tab and download the archive for your operating system and CPU. Choose `amd64` for Intel or AMD x86-64, or `arm64` for ARM64, including Apple silicon. macOS archives have `darwin` in the filename.
 2. Extract the archive and open a terminal in the extracted directory.
-3. Start HostProbe with the command for your platform.
+3. Start Tracivra with the command for your platform.
 
 | Platform | Command |
 | --- | --- |
-| Windows PowerShell | `.\hostprobe.exe` |
-| macOS or Linux | `./hostprobe` |
+| Windows PowerShell | `.\tracivra.exe` |
+| macOS or Linux | `./tracivra` |
 
-Pass a target to open it directly, for example `.\hostprobe.exe example.com` on Windows or `./hostprobe example.com` on macOS and Linux. Release binaries run without Go installed. If the Releases tab is empty, use the source instructions below.
+Pass a target to open it directly, for example `.\tracivra.exe example.com` on Windows or `./tracivra example.com` on macOS and Linux. Release binaries run without Go installed. If the Releases tab is empty, use the source instructions below.
 
 ### From source
 
 Install [Go 1.25 or later](https://go.dev/dl/), open a terminal in the source directory, and run:
 
 ```text
-go run ./cmd/hostprobe
-go run ./cmd/hostprobe validate https://example.com/path
-go run ./cmd/hostprobe --help
+go run ./cmd/tracivra
+go run ./cmd/tracivra validate https://example.com/path
+go run ./cmd/tracivra --help
 ```
 
-These commands work in PowerShell and in macOS and Linux shells. The first build downloads Go dependencies. You can build a standalone executable with `go build ./cmd/hostprobe`. Start it with `./hostprobe` on macOS and Linux or `.\hostprobe.exe` in PowerShell. No configuration or administrator access is required.
+These commands work in PowerShell and in macOS and Linux shells. The first build downloads Go dependencies. You can build a standalone executable with `go build ./cmd/tracivra`. Start it with `./tracivra` on macOS and Linux or `.\tracivra.exe` in PowerShell. No configuration or administrator access is required.
 
 Enter a target and press Enter to validate it. Choose a view with **2** for DNS, **3** for Resolver Compare, **4** for Registration, or **5** for Ping. Press **Enter** again to run the selected check. Use **↑/↓** or **Page Up/Page Down** to scroll, **Esc** to cancel, `/` to edit the target, and `q` outside the target field to quit.
 
@@ -47,20 +47,20 @@ Enter a target and press Enter to validate it. Choose a view with **2** for DNS,
 You can also run individual checks from any supported shell:
 
 ```text
-go run ./cmd/hostprobe dns example.com --type MX
-go run ./cmd/hostprobe dns compare example.com --providers google,cloudflare,quad9
-go run ./cmd/hostprobe registration example.com --json
-go run ./cmd/hostprobe ping 127.0.0.1 --count 4
+go run ./cmd/tracivra dns example.com --type MX
+go run ./cmd/tracivra dns compare example.com --providers google,cloudflare,quad9
+go run ./cmd/tracivra registration example.com --json
+go run ./cmd/tracivra ping 127.0.0.1 --count 4
 ```
 
-Optional settings are read from `hostprobe/config.json` under the OS user configuration directory. The default resolver setting is `system`.
+Optional settings are read from `tracivra/config.json` under the OS user configuration directory. The default resolver setting is `system`.
 
 ## Verification
 
 ```text
 go test ./...
 go vet ./...
-go build ./cmd/hostprobe
+go build ./cmd/tracivra
 ```
 
 See [PLAN.md](PLAN.md) for the implementation order.

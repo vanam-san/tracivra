@@ -1,9 +1,26 @@
 # Tracivra implementation plan
 
-1. Establish a portable Go executable with Cobra for CLI parsing and Bubble Tea for terminal interaction. Keep target parsing independent of both entry points. Use Go's structured logging and platform config directory. Use x/net/idna for internationalized hostnames, and pin dependencies with checksums.
-2. Add cancellable DNS services behind the application boundary, with local fixtures covering UDP, TCP fallback, and resolver differences.
-3. Add RDAP bootstrap discovery and bounded WHOIS fallback. Verify with local HTTP and TCP fixtures.
-4. Add a common ping interface. Evaluate Windows ICMP APIs, Linux unprivileged datagram sockets, and macOS ICMP sockets. Verify permission and cancellation behavior on each OS. Keep TCP connect results separate.
-5. Finish JSON output, accessibility, documentation, and native packages for amd64 and arm64.
+| Milestone | Status |
+| --- | --- |
+| 0. Module, configuration, CLI, TUI shell, target validation, CI | Done |
+| 1. DNS lookups and resolver comparison | Done |
+| 2. RDAP and WHOIS registration | Done |
+| 3. Native ICMP on Windows and Linux | Done |
+| 4. JSON output, packaging, documentation | Done |
+| 5. Route and delegation tracing, domain health, TCP connect, encrypted DNS | Done |
+| 6. Desktop app for Windows, Ubuntu, and Fedora | Done, not yet released |
 
-Terminal behavior, OS-specific ping permissions, and system resolver capabilities need native verification. Routine tests use local fixtures and fake services. CI runs formatting checks, tests, vet, and executable smoke tests on Windows, Linux, and macOS.
+## Decisions
+
+- The desktop app is its own Go module, so the CLI builds without cgo or desktop libraries.
+- Ping and route tracing use native APIs. Windows uses the ICMP helper API. Linux uses unprivileged ICMP sockets and the socket error queue. Neither needs administrator rights on a default installation.
+- Installers are built in the containers under `docker/`, both locally and in CI. Windows is cross-compiled there.
+- Overview, DNS, comparison, registration, ping, and health share one state object in the frontend. Changing the target cancels running work and clears old results.
+
+## Open items
+
+- Sign the Windows installer and the Linux packages.
+- Desktop packages for arm64.
+- macOS, if it becomes a target again.
+
+Routine tests use local fixtures and fake services. The loopback ICMP test runs only when `TRACIVRA_TEST_ICMP=1` is set.

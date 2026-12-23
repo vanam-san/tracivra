@@ -2,7 +2,7 @@
 FROM node:26-bookworm-slim AS node
 FROM oven/bun:1.4.5 AS bun
 FROM golang:1.26 AS go
-FROM fedora:latest
+FROM fedora:45
 
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

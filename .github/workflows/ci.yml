@@ -42,3 +42,48 @@ jobs:
         env:
           TRACIVRA_TEST_ICMP: '1'
         run: go test -v ./internal/diagnostic -run '^TestNativeICMPLoopback$'
+      - name: Check the desktop services
+        working-directory: desktop
+        run: |
+          New-Item -ItemType Directory -Force frontend/dist | Out-Null
+          New-Item -ItemType File -Force frontend/dist/.keep | Out-Null
+          if ($IsLinux) {
+            sudo apt-get update
+            sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test ./...
+      - name: Scan Go dependencies
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location desktop
+          govulncheck ./...
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu
+            package: windows-deb
+          - image: fedora
+            package: rpm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tracivra-${{ matrix.image }} -f docker/${{ matrix.image }}.Dockerfile docker
+      - name: Lint, type check, and test
+        run: docker run --rm -v "$PWD:/src:ro" tracivra-${{ matrix.image }} bash /src/scripts/in-container.sh check
+      - name: Build packages
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" tracivra-${{ matrix.image }} \
+            bash /src/scripts/in-container.sh ${{ matrix.package }} 1.0.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.image }}
+          path: dist/*

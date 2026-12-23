@@ -3,9 +3,10 @@
 **Product name:** Vanam Tracivra  
 **Suggested command/binary:** `tracivra`  
 **Product type:** Cross-platform domain/IP lookup and reachability workbench  
-**Target OS:** Windows 10/11, Linux, macOS  
+**Target OS:** Windows 10/11 and Linux (Ubuntu and Fedora). macOS is not a target for now.  
 **Primary language:** Go  
 **TUI framework:** Bubble Tea  
+**Desktop framework:** Wails 3 with Vue, Tailwind CSS, and shadcn-vue  
 **Specification status:** Build-ready project brief for Claude Code / Codex
 
 ---
@@ -23,11 +24,11 @@ You are the senior Go engineer implementing **Vanam Tracivra (`tracivra`)**. Rea
 7. Prefer RDAP for domain/IP registration lookup, using the IANA bootstrap registries to find the authoritative service. Offer classic WHOIS over TCP port 43 as a fallback when RDAP is unavailable or when the user explicitly requests raw WHOIS. Do not hardcode one universal RDAP or WHOIS server.
 8. Keep platform-specific ICMP implementations behind an interface. Do not rely on parsing the output of the host operating system's `ping` command as the primary implementation. A TCP-connect test may be offered as a separate fallback, but never label it ICMP ping.
 9. Keep DNS/RDAP/WHOIS/network operations off Bubble Tea's `Update` and `View` paths. Use cancellable workers, bounded channels, timeouts, and explicit cancellation.
-10. Avoid unnecessary dependencies. Verify current versions, API compatibility, licensing, maintenance status, and Windows/Linux/macOS support before choosing dependencies. Pin selected versions in `go.mod` and commit `go.sum`.
+10. Avoid unnecessary dependencies. Verify current versions, API compatibility, licensing, maintenance status, and Windows/Linux support before choosing dependencies. Pin selected versions in `go.mod` and commit `go.sum`.
 11. Do not store queried domains, IPs, or registration responses by default. If optional history is implemented, make it opt-in, local-only, clearable, and documented.
 12. At the end of each milestone, summarize files changed, tests run, known limitations, and the next milestone.
 
-**Definition of success:** a polished, fast, honest domain/IP troubleshooting TUI and CLI that runs natively on Windows, Linux, and macOS without requiring administrator privileges for ordinary DNS, RDAP, or supported unprivileged ping operations.
+**Definition of success:** a polished, fast, honest domain/IP troubleshooting desktop app, TUI, and CLI that runs natively on Windows and Linux without requiring administrator privileges for ordinary DNS, RDAP, or supported unprivileged ping operations.
 
 ---
 
@@ -58,7 +59,7 @@ Tracivra combines three primary workflows:
 
 ### Product principles
 
-1. **Cross-platform first:** Windows, Linux, and macOS are first-class targets.
+1. **Cross-platform first:** Windows and Linux are first-class targets.
 2. **One target, several views:** all modules operate on the same normalized domain/IP input.
 3. **Measurements must be honest:** resolver RTT, ICMP RTT, and TCP-connect time are different metrics.
 4. **Privacy by default:** no telemetry, no background lookups, no persistent query history by default.
@@ -109,6 +110,8 @@ A true test originating from remote locations requires a remote probe service, u
 
 ### In scope for v1
 
+- A desktop app with Overview, DNS, Resolver Compare, Registration, Ping and Route, Domain Health, and Settings views.
+- Route tracing, DNS delegation tracing, domain health checks, TCP connect tests, DNS over TLS, and DNS over HTTPS.
 - One TUI application with Overview, DNS, Resolver Compare, Registration, Ping, and Settings/Help views.
 - Domain, hostname, IPv4, IPv6, and URL-to-host normalization.
 - DNS lookups for A, AAAA, CNAME, MX, NS, TXT, SOA, SRV, CAA, and PTR where applicable.
@@ -120,7 +123,7 @@ A true test originating from remote locations requires a remote probe service, u
 - Domain-to-IP resolution followed by local ping.
 - Optional direct ping to selected public DNS resolver IPs.
 - CLI commands and JSON output for automation.
-- Windows, Linux, and macOS builds for amd64 and arm64 where supported.
+- Windows and Linux CLI builds for amd64 and arm64, and desktop packages for amd64.
 
 ### Explicitly out of scope for v1
 
@@ -132,7 +135,8 @@ A true test originating from remote locations requires a remote probe service, u
 - Domain purchasing, registration, renewal, or availability guarantees.
 - Guaranteeing that WHOIS/RDAP exposes private registrant contact information.
 - GeoIP location as a core feature.
-- Browser GUI or hosted web service.
+- A hosted web service, or a GUI served to a web browser. The desktop app is a local window and is in scope.
+- macOS builds, for now.
 
 ---
 
@@ -144,9 +148,11 @@ A true test originating from remote locations requires a remote probe service, u
 |---|---|---|
 | Windows 10/11 | amd64, arm64 | `tracivra.exe` in `.zip` |
 | Linux | amd64, arm64 | `tracivra` in `.tar.gz` |
-| macOS | amd64, arm64 | `tracivra` in `.tar.gz` |
+| Windows desktop | amd64 | Per-user installer (`.exe`) |
+| Ubuntu 24.04+ desktop | amd64 | `.deb` |
+| Fedora desktop | x86_64 | `.rpm` |
 
-Native CI jobs must execute tests on Windows, Linux, and macOS. Cross-compilation alone is not proof of runtime compatibility.
+Native CI jobs must execute tests on Windows and Linux. Cross-compilation alone is not proof of runtime compatibility.
 
 ### Cross-platform ping requirements
 
@@ -154,7 +160,6 @@ Implement a `PingBackend` interface and select a native implementation by platfo
 
 - **Windows:** evaluate the Windows ICMP APIs (`IcmpSendEcho` and the IPv6 equivalent) through supported Go system bindings. Do not require Npcap for ordinary ping.
 - **Linux:** prefer unprivileged ICMP datagram sockets when enabled by system policy; report when the kernel's ping socket policy prevents use. Do not silently elevate or invoke `sudo`.
-- **macOS:** use supported ICMP datagram/raw socket behavior and verify on actual macOS runners. Explain any host policy or permission limitation.
 - **Fallback:** an optional TCP connect probe to a user-selected port may be provided as a separate test. Label it `TCP connect time`, not ICMP ping.
 - Never parse localized `ping.exe`, `/sbin/ping`, or other command output as the primary implementation. An explicitly documented compatibility fallback may be considered only if native APIs cannot meet a platform requirement.
 
@@ -335,7 +340,7 @@ CLI requirements:
 Use a modular, layered architecture. Keep the UI independent of DNS protocol details, RDAP schemas, WHOIS transport, and platform ping APIs.
 
 ```text
-                  Bubble Tea TUI / Cobra CLI
+        Wails desktop app / Bubble Tea TUI / Cobra CLI
                               |
                         Application Service
                               |
@@ -351,7 +356,7 @@ Use a modular, layered architecture. Keep the UI independent of DNS protocol det
                               |
                     Shared Models / Config
                               |
-                Windows / Linux / macOS Backends
+                    Windows / Linux Backends
 ```
 
 ### Suggested repository structure
@@ -389,7 +394,6 @@ tracivra/
 │   │   ├── backend.go
 │   │   ├── backend_windows.go
 │   │   ├── backend_linux.go
-│   │   ├── backend_darwin.go
 │   │   └── tcp.go
 │   ├── ui/
 │   │   ├── model.go
@@ -585,7 +589,6 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 
 - Windows amd64.
 - Linux amd64.
-- macOS arm64 or amd64 runner, plus the other architecture through build verification where feasible.
 - Run `gofmt`, tests, vet, and native build on each OS.
 - Add `go test -race ./...` on supported CI runners.
 
@@ -597,7 +600,7 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 
 - Initialize Go module, app entry point, configuration, logging, Bubble Tea shell, and Cobra CLI.
 - Implement target normalization and validation.
-- Add CI for Windows, Linux, and macOS.
+- Add CI for Windows and Linux.
 - Add fake service interfaces and baseline tests.
 
 **Exit criteria:** app launches on each OS, accepts a target, validates it, switches between placeholder views, and runs CLI help/version.
@@ -629,7 +632,7 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 - Add optional ping-to-resolver-IP feature.
 - Add a separately labelled TCP-connect fallback if appropriate.
 
-**Exit criteria:** native runtime tests demonstrate supported behavior on Windows, Linux, and macOS; unsupported/blocked cases show actionable messages.
+**Exit criteria:** native runtime tests demonstrate supported behavior on Windows and Linux; unsupported/blocked cases show actionable messages.
 
 ### Milestone 4 — Polish, export, and release
 
@@ -645,7 +648,7 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 
 ## 15. Definition of done / acceptance criteria
 
-- [ ] Builds and runs natively on Windows, Linux, and macOS.
+- [ ] Builds and runs natively on Windows and Linux.
 - [ ] Release artifacts target amd64 and arm64 where supported.
 - [ ] Accepts domain, hostname, URL, IPv4, and IPv6 inputs.
 - [ ] Performs supported DNS lookups using the system resolver.
@@ -671,7 +674,7 @@ All routine tests must be deterministic and must not depend on public DNS, RDAP,
 
 > **Vanam Tracivra** is a cross-platform Go toolkit for quick domain and IP investigations. Look up DNS records, compare answers and response times across public resolvers, inspect domain/IP registration data through RDAP with WHOIS fallback, and measure local ICMP reachability—all from one keyboard-driven terminal interface.
 
-Suggested tags: `go`, `golang`, `bubbletea`, `tui`, `dns`, `rdap`, `whois`, `icmp`, `ping`, `networking`, `cross-platform`, `windows`, `linux`, `macos`.
+Suggested tags: `go`, `golang`, `bubbletea`, `tui`, `dns`, `rdap`, `whois`, `icmp`, `ping`, `networking`, `cross-platform`, `windows`, `linux`, `wails`.
 
 ---
 

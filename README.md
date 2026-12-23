@@ -1,78 +1,121 @@
-# Vanam Tracivra
+<p align="center">
+  <img src="docs/images/logo.svg" width="96" height="96" alt="">
+</p>
 
-Tracivra is a terminal workbench for domain and IP diagnostics. Look up DNS records, compare public resolvers, inspect RDAP or WHOIS registration data, and measure ICMP reachability from your machine.
+<h1 align="center">Tracivra</h1>
+
+<p align="center">
+  Look up, compare, and test one domain or IP address, from your own computer.<br>
+  A desktop app and command line tool for Windows, Ubuntu, and Fedora.
+</p>
+
+![Tracivra overview of example.com, with finished checks and a ping chart](docs/images/overview.png)
+
+Tracivra answers the questions that come up when a site or server misbehaves. What do its DNS records say? Do public resolvers agree? Who registered it, and when does it expire? Does it reply from here?
+
+It keeps measurements apart that other tools often mix. DNS query time, ICMP ping, and TCP connect time each carry their own label. A host that ignores ping is never reported as down.
+
+## What it does
+
+| View | What you get |
+| --- | --- |
+| **Overview** | Runs the checks you select and lists what needs review |
+| **DNS lookup** | A, AAAA, CNAME, MX, NS, TXT, SOA, SRV, CAA, HTTPS, and PTR records over UDP, TCP, DNS over TLS, or DNS over HTTPS, plus a delegation trace from the root servers |
+| **Resolver compare** | The same question sent to several resolvers, with their answers and timing side by side |
+| **Registration** | Registrar, dates, status, and name servers from RDAP, with WHOIS as fallback |
+| **Ping and route** | Live ICMP chart, packet loss, jitter, and a hop-by-hop route |
+| **Domain health** | Delegation, DNSSEC, CAA, MX, SPF, and DMARC checks, each with its evidence |
+
+Results can be exported as JSON, and DNS records copied as CSV. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to reach any view or action from the keyboard.
 
 ## Screenshots
 
-![Tracivra terminal overview with example.com validated](docs/screenshots/overview.png)
-
-![PowerShell showing Tracivra normalize an internationalized hostname and an IPv6 address](docs/screenshots/validation.png)
-
-## Run Tracivra
-
-### From a release
-
-1. Open the repository’s **Releases** tab and download the archive for your operating system and CPU. Choose `amd64` for Intel or AMD x86-64, or `arm64` for ARM64, including Apple silicon. macOS archives have `darwin` in the filename.
-2. Extract the archive and open a terminal in the extracted directory.
-3. Start Tracivra with the command for your platform.
-
-| Platform | Command |
+| | |
 | --- | --- |
-| Windows PowerShell | `.\tracivra.exe` |
-| macOS or Linux | `./tracivra` |
+| ![DNS records for example.com and its delegation path](docs/images/dns.png) | ![Resolver timing and matching answers](docs/images/compare.png) |
+| DNS lookup and delegation trace | Resolver compare |
+| ![Registration details for example.com](docs/images/registration.png) | ![Domain health checks for example.com](docs/images/health.png) |
+| Registration | Domain health |
+| ![Ping chart with loss, median, and jitter](docs/images/ping.png) | ![The Windows app in dark mode](docs/images/windows-dark.png) |
+| Ping | Dark theme on Windows |
 
-Pass a target to open it directly, for example `.\tracivra.exe example.com` on Windows or `./tracivra example.com` on macOS and Linux. Release binaries run without Go installed. If the Releases tab is empty, use the source instructions below.
+## Install
 
-### From source
+Download the file for your system from the **Releases** page of this repository. If no release is listed yet, [build it yourself](#build-from-source).
 
-Install [Go 1.25 or later](https://go.dev/dl/), open a terminal in the source directory, and run:
+| System | File | Install |
+| --- | --- | --- |
+| Windows 10 or 11, 64-bit Intel or AMD | `Tracivra-<version>-windows-amd64-setup.exe` | Open the file. It installs for your account only and needs no administrator rights. |
+| Ubuntu 24.04 or later, amd64 | `tracivra_<version>_amd64.deb` | `sudo apt install ./tracivra_<version>_amd64.deb` |
+| Fedora 45, x86_64 | `tracivra-<version>-1.x86_64.rpm` | `sudo dnf install ./tracivra-<version>-1.x86_64.rpm` |
+| Command line only | `tracivra-cli-v<version>-<os>-<arch>` | Extract it and run `tracivra` |
+
+The packages are not signed. Windows SmartScreen may warn that the publisher is unknown. Compare the file with `checksums.txt` from the same release before you continue.
+
+macOS is not supported yet.
+
+## Command line
+
+The `tracivra` command runs the same checks. Add `--json` for scripts, or run it with no command to open the terminal interface.
 
 ```text
-go run ./cmd/tracivra
-go run ./cmd/tracivra validate https://example.com/path
-go run ./cmd/tracivra --help
+tracivra dns example.com --type MX
+tracivra dns example.com --resolver cloudflare --transport doh
+tracivra dns trace example.com
+tracivra dns compare example.com --providers google,cloudflare
+tracivra registration example.com --json
+tracivra ping example.com --count 4
+tracivra trace example.com
+tracivra tcp example.com --port 443
+tracivra health example.com
 ```
 
-These commands work in PowerShell and in macOS and Linux shells. The first build downloads Go dependencies. You can build a standalone executable with `go build ./cmd/tracivra`. Start it with `./tracivra` on macOS and Linux or `.\tracivra.exe` in PowerShell. No configuration or administrator access is required.
+Run `tracivra --help` for every command and option.
 
-Enter a target and press Enter to validate it. Choose a view with **2** for DNS, **3** for Resolver Compare, **4** for Registration, or **5** for Ping. Press **Enter** again to run the selected check. Use **↑/↓** or **Page Up/Page Down** to scroll, **Esc** to cancel, `/` to edit the target, and `q` outside the target field to quit.
+## Privacy
 
-| View | Options and details |
+- Nothing is sent until you run a check. Typing or setting a target only parses it.
+- The app uses your system resolver by default. It names each public resolver before sending anything to it.
+- There is no telemetry.
+- History is off by default. When you turn it on, it stays on your computer and can be cleared in Settings.
+
+Settings are stored in `%AppData%\tracivra` on Windows and `~/.config/tracivra` on Linux.
+
+| Check | Contacts |
 | --- | --- |
-| DNS Lookup | **t** changes record type and **s** changes resolver. Public and custom DNS results include the response code and record TTLs. The OS resolver exposes elapsed lookup time and records for its supported types. |
-| Resolver Compare | **t** changes record type. Pressing Enter sends the question to the public resolvers named on screen. Results show DNS query RTT and whether the successful answer sets match. |
-| Registration | Shows public RDAP registration details or a WHOIS fallback. Press **v** to toggle the raw response. |
-| Ping | **f** changes the address family. Results show the resolved destination, individual replies, packet loss, and RTT statistics. |
+| DNS lookup | The resolver you choose |
+| Delegation trace and domain health | Root, registry, and the domain's own name servers |
+| Registration | IANA, then the registry's RDAP or WHOIS service |
+| Ping, route, and TCP | The target, and the routers on the way to it |
 
-You can also run individual checks from any supported shell:
+## If ping is blocked
 
-```text
-go run ./cmd/tracivra dns example.com --type MX
-go run ./cmd/tracivra dns compare example.com --providers google,cloudflare,quad9
-go run ./cmd/tracivra registration example.com --json
-go run ./cmd/tracivra ping 127.0.0.1 --count 4
+On Linux, ping needs the kernel to allow unprivileged ICMP sockets. If Tracivra says ping is blocked, an administrator can allow it until the next restart:
+
+```bash
+sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
 ```
 
-Optional settings are read from `tracivra/config.json` under the OS user configuration directory. The default resolver setting is `system`.
+DNS, registration, and TCP checks work without it.
 
-## Verification
+## Build from source
 
-```text
-go test ./...
-go vet ./...
+The installers need only [Docker](https://docs.docker.com/engine/install/) and a Bash shell. They are written to `dist/`.
+
+```bash
+scripts/package.sh 1.0.0
+```
+
+The command line tool needs only [Go 1.26 or later](https://go.dev/dl/).
+
+```bash
 go build ./cmd/tracivra
 ```
 
-See [PLAN.md](PLAN.md) for the implementation order.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers development and tests. [doc/architecture.md](doc/architecture.md) explains how the parts fit together.
 
-## Automated releases
+## Credits and license
 
-Pushes to `master` publish a GitHub Release after tests, vet, and packaging pass. Releases start at `v1.0.0`, including when only `v0` tags exist. After that, the highest applicable bump wins and uses the highest stable version tag as its base.
+Made by [vanam-san](https://github.com/vanam-san). Built with [Wails](https://wails.io), [Vue](https://vuejs.org), and [shadcn-vue](https://www.shadcn-vue.com), from the [wails-template-vue-tailwind](https://github.com/vanam-san/wails-template-vue-tailwind) starter.
 
-| Bump | Commit signal | Example from `v1.2.3` |
-| --- | --- | --- |
-| Major | A breaking-change marker such as `feat!:` or a `BREAKING CHANGE:` footer | `v2.0.0` |
-| Minor | A feature subject such as `feat(dns): add TXT lookup` or `Add TXT lookup` | `v1.3.0` |
-| Patch | Other commits, including bug fixes and documentation | `v1.2.4` |
-
-Each release includes Windows ZIPs and Linux and macOS tarballs for amd64 and arm64, plus SHA-256 checksums. Release notes list commit subjects since the previous release tag. Start feature commits with `feat:` or `Add` to place them under **Added**. Other commits appear under **Changed**.
+Tracivra is available under the [MIT License](LICENSE). Licences of bundled software are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

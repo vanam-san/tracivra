@@ -29,6 +29,14 @@ contents:
     dst: "/usr/share/applications/tracivra-desktop.desktop"
     file_info:
       mode: 0644
+  - src: "../LICENSE"
+    dst: "/usr/share/doc/tracivra/copyright"
+    file_info:
+      mode: 0644
+  - src: "../THIRD_PARTY_NOTICES.txt"
+    dst: "/usr/share/doc/tracivra/THIRD_PARTY_NOTICES.txt"
+    file_info:
+      mode: 0644
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

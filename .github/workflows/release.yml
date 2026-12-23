@@ -5,22 +5,22 @@ on:
     branches: [master]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: tracivra-release
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      previous: ${{ steps.version.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
       - name: Determine version
         id: version
         shell: bash
@@ -57,11 +57,54 @@ jobs:
             fi
           fi
           printf 'tag=%s\nprevious=%s\n' "$tag" "$previous" >> "$GITHUB_OUTPUT"
-      - name: Test and package
-        if: steps.version.outputs.tag != ''
+
+  packages:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    strategy:
+      matrix:
+        include:
+          - image: ubuntu
+            package: windows-deb
+          - image: fedora
+            package: rpm
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tracivra-${{ matrix.image }} -f docker/${{ matrix.image }}.Dockerfile docker
+      - run: docker run --rm -v "$PWD:/src:ro" tracivra-${{ matrix.image }} bash /src/scripts/in-container.sh check
+      - run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" tracivra-${{ matrix.image }} \
+            bash /src/scripts/in-container.sh ${{ matrix.package }} "${RELEASE_TAG#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.image }}
+          path: dist/*
+
+  release:
+    needs: [version, packages]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+      - name: Test and package the command line tool
         shell: bash
         env:
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
           go test ./...
           go vet ./...
@@ -69,29 +112,29 @@ jobs:
           for os in windows linux; do
             for arch in amd64 arm64; do
               binary=tracivra
-              archive="tracivra-${RELEASE_TAG}-${os}-${arch}"
+              archive="tracivra-cli-${RELEASE_TAG}-${os}-${arch}"
               if [[ "$os" == windows ]]; then
                 binary=tracivra.exe
               fi
               CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
                 -ldflags="-s -w -X tracivra/internal/cli.version=${RELEASE_TAG#v}" \
                 -o "dist/$binary" ./cmd/tracivra
+              cp LICENSE THIRD_PARTY_NOTICES.txt dist/
               if [[ "$os" == windows ]]; then
-                (cd dist && zip -q "$archive.zip" "$binary")
+                (cd dist && zip -q "$archive.zip" "$binary" LICENSE THIRD_PARTY_NOTICES.txt)
               else
-                tar -czf "dist/$archive.tar.gz" -C dist "$binary"
+                tar -czf "dist/$archive.tar.gz" -C dist "$binary" LICENSE THIRD_PARTY_NOTICES.txt
               fi
-              rm "dist/$binary"
+              rm "dist/$binary" dist/LICENSE dist/THIRD_PARTY_NOTICES.txt
             done
           done
-          (cd dist && sha256sum *.zip *.tar.gz > checksums.txt)
+          (cd dist && sha256sum -- * > checksums.txt)
       - name: Publish release
-        if: steps.version.outputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          PREVIOUS_TAG: ${{ steps.version.outputs.previous }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.version.outputs.previous }}
         run: |
           range=HEAD
           if [[ -n "$PREVIOUS_TAG" ]]; then

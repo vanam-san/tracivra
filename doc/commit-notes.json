@@ -1,0 +1,7 @@
+{
+  "682cccc": "Imports the existing HostProbe command line tool and terminal interface unchanged, and adds line-ending rules.",
+  "126074c": "Renames HostProbe to Tracivra. Adds route and delegation tracing, domain health checks, TCP connect tests, encrypted DNS, structured results, continuous ping, saved settings, and opt-in history. Adds the packaging images and removes macOS from the workflows.",
+  "e0fb90d": "Adds the Wails desktop module: Go services over the shared diagnostics, the Vue interface with seven views, a command menu, themes, tests, and package definitions for Windows, Ubuntu, and Fedora.",
+  "5d77e56": "Names outside resolvers on Overview before a check runs, shortens comparison wording, titles the save dialog, and sets file permissions in the Linux packages.",
+  "176e29a": "Adds the README with screenshots, the MIT licence, third-party notices, project files, and packaging scripts. Updates golang.org/x modules to fix published vulnerabilities and limits the Windows uninstaller to files it installed."
+}

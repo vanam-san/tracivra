@@ -9,9 +9,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"tracivra/internal/diagnostic"
 )
+
+// files guards both files. Checks run at the same time, and Windows refuses to
+// replace a file that another goroutine has open.
+var files sync.Mutex
 
 type CustomResolver struct {
 	Name      string `json:"name"`
@@ -77,6 +82,8 @@ func location(name string) (string, error) {
 
 // Load returns defaults when no file exists.
 func Load() (Settings, error) {
+	files.Lock()
+	defer files.Unlock()
 	settings := Default()
 	path, err := location("config.json")
 	if err != nil {
@@ -95,6 +102,8 @@ func Load() (Settings, error) {
 }
 
 func Save(settings Settings) error {
+	files.Lock()
+	defer files.Unlock()
 	if err := settings.Validate(); err != nil {
 		return err
 	}
@@ -106,6 +115,12 @@ func Save(settings Settings) error {
 }
 
 func History() ([]string, error) {
+	files.Lock()
+	defer files.Unlock()
+	return history()
+}
+
+func history() ([]string, error) {
 	path, err := location("history.json")
 	if err != nil {
 		return nil, err
@@ -117,7 +132,9 @@ func History() ([]string, error) {
 
 // Remember adds a target, newest first. Callers must check that history is on.
 func Remember(name string) error {
-	targets, err := History()
+	files.Lock()
+	defer files.Unlock()
+	targets, err := history()
 	if err != nil {
 		return err
 	}
@@ -131,6 +148,8 @@ func Remember(name string) error {
 }
 
 func ClearHistory() error {
+	files.Lock()
+	defer files.Unlock()
 	path, err := location("history.json")
 	if err != nil {
 		return err

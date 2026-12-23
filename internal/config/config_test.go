@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,5 +73,23 @@ func TestHistory(t *testing.T) {
 	}
 	if targets, _ = History(); len(targets) != 0 {
 		t.Fatal(targets)
+	}
+}
+
+// The desktop app starts several checks at once, and each records its target.
+func TestRememberIsSafeWhenConcurrent(t *testing.T) {
+	isolate(t)
+	const writers = 16
+	errs := make(chan error, writers)
+	for i := range writers {
+		go func() { errs <- Remember(fmt.Sprintf("host-%d.test", i)) }()
+	}
+	for range writers {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if targets, err := History(); err != nil || len(targets) != writers {
+		t.Fatalf("%d of %d targets kept: %v", len(targets), writers, err)
 	}
 }

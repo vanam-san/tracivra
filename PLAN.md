@@ -8,13 +8,13 @@
 | 3. Native ICMP on Windows and Linux | Done |
 | 4. JSON output, packaging, documentation | Done |
 | 5. Route and delegation tracing, domain health, TCP connect, encrypted DNS | Done |
-| 6. Desktop app for Windows, Ubuntu, and Fedora | Done, not yet released |
+| 6. Desktop app for Windows, Ubuntu, and Fedora | Done |
 
 ## Decisions
 
 - The desktop app is its own Go module, so the CLI builds without cgo or desktop libraries.
 - Ping and route tracing use native APIs. Windows uses the ICMP helper API. Linux uses unprivileged ICMP sockets and the socket error queue. Neither needs administrator rights on a default installation.
-- Installers are built in the containers under `docker/`, both locally and in CI. Windows is cross-compiled there.
+- Installers are built in the containers under `docker/`, both locally and in the release workflow. Windows is cross-compiled there.
 - Overview, DNS, comparison, registration, ping, and health share one state object in the frontend. Changing the target cancels running work and clears old results.
 
 ## Open items

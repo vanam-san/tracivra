@@ -9,7 +9,17 @@
   A desktop app and command line tool for Windows, Ubuntu, and Fedora.
 </p>
 
-![Tracivra overview of example.com, with finished checks and a ping chart](docs/images/overview.png)
+<p align="center">
+  <a href="https://github.com/vanam-san/tracivra/actions/workflows/ci.yml"><img src="https://github.com/vanam-san/tracivra/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status"></a>
+  <a href="https://github.com/vanam-san/tracivra/releases/latest"><img src="https://img.shields.io/github/v/release/vanam-san/tracivra" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/vanam-san/tracivra/releases/latest"><strong>Download the latest release</strong></a>
+</p>
+
+![Tracivra overview of github.com, with finished checks, one item to review, and a ping chart](docs/images/overview.png)
 
 Tracivra answers the questions that come up when a site or server misbehaves. What do its DNS records say? Do public resolvers agree? Who registered it, and when does it expire? Does it reply from here?
 
@@ -30,18 +40,26 @@ Results can be exported as JSON, and DNS records copied as CSV. Press <kbd>Ctrl<
 
 ## Screenshots
 
+Every result below came from a real check of a public domain.
+
 | | |
 | --- | --- |
-| ![DNS records for example.com and its delegation path](docs/images/dns.png) | ![Resolver timing and matching answers](docs/images/compare.png) |
+| ![MX records for debian.org with DNSSEC status and the delegation path](docs/images/dns.png) | ![Three resolvers giving matching MX answers for debian.org, with timing](docs/images/compare.png) |
 | DNS lookup and delegation trace | Resolver compare |
-| ![Registration details for example.com](docs/images/registration.png) | ![Domain health checks for example.com](docs/images/health.png) |
+| ![Registrar, dates, and name servers for github.com](docs/images/registration.png) | ![Health checks for github.com, with one item to review](docs/images/health.png) |
 | Registration | Domain health |
-| ![Ping chart with loss, median, and jitter](docs/images/ping.png) | ![The Windows app in dark mode](docs/images/windows-dark.png) |
-| Ping | Dark theme on Windows |
+| ![Ping chart for github.com with loss, median, and jitter](docs/images/ping.png) | ![Command menu listing recent targets](docs/images/command.png) |
+| Ping | Command menu with recent targets |
+| ![Settings with two custom encrypted resolvers](docs/images/settings.png) | ![Overview of python.org in the dark theme](docs/images/dark.png) |
+| Settings and custom resolvers | Dark theme |
+
+The last hops of a route trace to wikipedia.org, showing hop, address, share of probes without a reply, and median round trip:
+
+![The last five hops of a route, with replies and median round trip times](docs/images/route.png)
 
 ## Install
 
-Download the file for your system from the **Releases** page of this repository. If no release is listed yet, [build it yourself](#build-from-source).
+Download the file for your system from the [latest release](https://github.com/vanam-san/tracivra/releases/latest), or [build it yourself](#build-from-source).
 
 | System | File | Install |
 | --- | --- | --- |

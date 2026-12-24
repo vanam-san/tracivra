@@ -1,89 +1,62 @@
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [master]
+  pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
     defaults:
       run:
-        shell: pwsh
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go.sum'
+      - run: go vet ./...
+      - run: go test ./...
+        env:
+          TRACIVRA_TEST_ICMP: '1'
+      - name: Build and run the command line tool
+        run: |
+          go build ./cmd/tracivra
+          ./tracivra.exe --version
+          test "$(./tracivra.exe validate https://EXAMPLE.com/hello)" = example.com
+      - name: Test the desktop services
+        working-directory: desktop
+        run: |
+          mkdir -p frontend/dist && touch frontend/dist/.keep
+          go vet ./...
+          go test ./...
+
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Check formatting
-        run: |
-          $files = git ls-files '*.go'
-          $unformatted = gofmt -l $files
-          if ($LASTEXITCODE -ne 0 -or $unformatted) { throw "gofmt failed: $unformatted" }
-      - run: go test ./...
+        run: test -z "$(gofmt -l cmd internal desktop | tee /dev/stderr)"
       - run: go vet ./...
-      - run: go build ./cmd/tracivra
-      - name: Smoke test
-        run: |
-          $binary = if ($IsWindows) { './tracivra.exe' } else { './tracivra' }
-          & $binary --help
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $binary --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $normalized = & $binary validate 'https://EXAMPLE.com/hello'
-          if ($LASTEXITCODE -ne 0 -or $normalized -ne 'example.com') { throw "Unexpected target: $normalized" }
-          & $binary dns localhost --type A
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Native ICMP loopback
+      - run: go test -race ./...
         env:
           TRACIVRA_TEST_ICMP: '1'
-        run: go test -v ./internal/diagnostic -run '^TestNativeICMPLoopback$'
-      - name: Check the desktop services
-        working-directory: desktop
+      - run: go build ./cmd/tracivra
+      - name: Check the desktop app
         run: |
-          New-Item -ItemType Directory -Force frontend/dist | Out-Null
-          New-Item -ItemType File -Force frontend/dist/.keep | Out-Null
-          if ($IsLinux) {
-            sudo apt-get update
-            sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          go vet ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./...
-      - name: Scan Go dependencies
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          govulncheck ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Set-Location desktop
-          govulncheck ./...
-
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: ubuntu
-            package: windows-deb
-          - image: fedora
-            package: rpm
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t tracivra-${{ matrix.image }} -f docker/${{ matrix.image }}.Dockerfile docker
-      - name: Lint, type check, and test
-        run: docker run --rm -v "$PWD:/src:ro" tracivra-${{ matrix.image }} bash /src/scripts/in-container.sh check
-      - name: Build packages
-        run: |
-          mkdir -p dist
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" tracivra-${{ matrix.image }} \
-            bash /src/scripts/in-container.sh ${{ matrix.package }} 1.0.0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages-${{ matrix.image }}
-          path: dist/*
+          docker build -t tracivra-ubuntu -f docker/ubuntu.Dockerfile docker
+          docker run --rm -v "$PWD:/src:ro" tracivra-ubuntu bash /src/scripts/in-container.sh check

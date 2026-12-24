@@ -2,65 +2,13 @@ name: Release
 
 on:
   push:
-    branches: [master]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
-concurrency:
-  group: tracivra-release
-  cancel-in-progress: false
-
 jobs:
-  version:
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      previous: ${{ steps.version.outputs.previous }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Determine version
-        id: version
-        shell: bash
-        run: |
-          git fetch --tags origin
-          current=$(git ls-remote origin refs/heads/master | cut -f1)
-          if [[ "$GITHUB_SHA" != "$current" ]]; then
-            exit 0
-          fi
-
-          pattern='^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$'
-          latest=$(git tag --sort=-version:refname | awk -v pattern="$pattern" '$0 ~ pattern && !found++ {print}')
-          previous=$(git tag --merged HEAD --sort=-version:refname | awk -v pattern="$pattern" '$0 ~ pattern && !found++ {print}')
-          if [[ -n "$previous" && "$previous" != v0.* && "$(git rev-list -n 1 "$previous")" == "$GITHUB_SHA" ]]; then
-            exit 0
-          fi
-          tag=v1.0.0
-          if [[ -n "$latest" && "$latest" != v0.* ]]; then
-            range=HEAD
-            if [[ -n "$previous" ]]; then
-              range="$previous..HEAD"
-            fi
-            subjects=$(git log --format=%s "$range")
-            bodies=$(git log --format=%b "$range")
-            IFS=. read -r major minor patch <<< "${latest#v}"
-            if grep -Eq '^[[:alnum:]_-]+(\([^)]*\))?!:' <<< "$subjects" ||
-               grep -Eq '^BREAKING[ -]CHANGE:' <<< "$bodies"; then
-              tag="v$((major + 1)).0.0"
-            elif grep -Eq '^feat(\([^)]*\))?:' <<< "$subjects" ||
-                 grep -Eq '^[Aa]dd([:( ]|$)' <<< "$subjects"; then
-              tag="v$major.$((minor + 1)).0"
-            else
-              tag="v$major.$minor.$((patch + 1))"
-            fi
-          fi
-          printf 'tag=%s\nprevious=%s\n' "$tag" "$previous" >> "$GITHUB_OUTPUT"
-
   packages:
-    needs: version
-    if: needs.version.outputs.tag != ''
     strategy:
       matrix:
         include:
@@ -69,89 +17,53 @@ jobs:
           - image: fedora
             package: rpm
     runs-on: ubuntu-latest
-    env:
-      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t tracivra-${{ matrix.image }} -f docker/${{ matrix.image }}.Dockerfile docker
       - run: docker run --rm -v "$PWD:/src:ro" tracivra-${{ matrix.image }} bash /src/scripts/in-container.sh check
       - run: |
           mkdir -p dist
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" tracivra-${{ matrix.image }} \
-            bash /src/scripts/in-container.sh ${{ matrix.package }} "${RELEASE_TAG#v}"
-      - uses: actions/upload-artifact@v4
+            bash /src/scripts/in-container.sh ${{ matrix.package }} "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.image }}
           path: dist/*
+          if-no-files-found: error
 
   release:
-    needs: [version, packages]
+    needs: packages
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@v4
+      - name: Test and scan
+        run: |
+          go test ./...
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+          cd desktop
+          mkdir -p frontend/dist && touch frontend/dist/.keep
+          GOOS=windows govulncheck ./...
+      - uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           merge-multiple: true
           path: dist
-      - name: Test and package the command line tool
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          go test ./...
-          go vet ./...
-          mkdir -p dist
-          for os in windows linux; do
-            for arch in amd64 arm64; do
-              binary=tracivra
-              archive="tracivra-cli-${RELEASE_TAG}-${os}-${arch}"
-              if [[ "$os" == windows ]]; then
-                binary=tracivra.exe
-              fi
-              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -ldflags="-s -w -X tracivra/internal/cli.version=${RELEASE_TAG#v}" \
-                -o "dist/$binary" ./cmd/tracivra
-              cp LICENSE THIRD_PARTY_NOTICES.txt dist/
-              if [[ "$os" == windows ]]; then
-                (cd dist && zip -q "$archive.zip" "$binary" LICENSE THIRD_PARTY_NOTICES.txt)
-              else
-                tar -czf "dist/$archive.tar.gz" -C dist "$binary" LICENSE THIRD_PARTY_NOTICES.txt
-              fi
-              rm "dist/$binary" dist/LICENSE dist/THIRD_PARTY_NOTICES.txt
-            done
-          done
-          (cd dist && sha256sum -- * > checksums.txt)
-      - name: Publish release
-        shell: bash
+      - name: Build the command line downloads
+        run: scripts/cli-archives.sh "${GITHUB_REF_NAME#v}"
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.version.outputs.tag }}
-          PREVIOUS_TAG: ${{ needs.version.outputs.previous }}
         run: |
-          range=HEAD
-          if [[ -n "$PREVIOUS_TAG" ]]; then
-            range="$PREVIOUS_TAG..HEAD"
-          fi
-          git log --no-merges --format='- %s (%h)' "$range" > commits.txt
-          awk '
-            /^- (feat(\([^)]*\))?!?:|[Aa]dd([:( ]|$))/ { added = added $0 "\n"; next }
-            { changed = changed $0 "\n" }
-            END {
-              if (length(added)) printf "## Added\n\n%s\n", added
-              if (length(changed)) printf "## Changed\n\n%s\n", changed
-            }
-          ' commits.txt > release-notes.md
-          if [[ -n "$PREVIOUS_TAG" ]]; then
-            printf '[Full changelog](%s/%s/compare/%s...%s)\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PREVIOUS_TAG" "$RELEASE_TAG" >> release-notes.md
-          fi
-          gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" \
-            --title "Tracivra $RELEASE_TAG" --notes-file release-notes.md
+          (cd dist && sha256sum -- * > checksums.txt)
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## /{ on = ($2 == version); next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no entry for $GITHUB_REF_NAME" >&2; exit 1; }
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "Tracivra $GITHUB_REF_NAME" --notes-file notes.md

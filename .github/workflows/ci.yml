@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: '1.26'
+          check-latest: true
           cache-dependency-path: '**/go.sum'
       - run: go vet ./...
       - run: go test ./...
@@ -48,7 +49,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: '1.26'
+          check-latest: true
       - name: Check formatting
         run: test -z "$(gofmt -l cmd internal desktop | tee /dev/stderr)"
       - run: go vet ./...

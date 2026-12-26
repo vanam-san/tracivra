@@ -7,5 +7,6 @@
   "37ded81": "Adds one lock around the settings and history files, with a test, because checks that run together could fail on Windows or lose entries. Adds the generated technical log and technology stack.",
   "e297570": "Regenerates the technical log so that it includes the settings lock fix.",
   "0ae0f5c": "Reduces CI to one Windows and one Ubuntu job, builds installers only for version tags, takes release notes from the changelog, and makes the scripts executable.",
-  "7d1594a": "Replaces the README images with live results for several public domains, adds badges and a download link, and records release 1.0.0."
+  "7d1594a": "Replaces the README images with live results for several public domains, adds badges and a download link, and records release 1.0.0.",
+  "2657c22": "Uses the latest Go 1.26 patch in CI and releases, because the go.mod version has known vulnerabilities, and skips slow Fedora mirrors in the packaging image."
 }

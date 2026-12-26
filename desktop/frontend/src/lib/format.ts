@@ -56,6 +56,11 @@ export function answerKey(result: DNSResult): string {
     .join('\n')
 }
 
+/** Splits typed text at commas and spaces. */
+export function splitList(text: string): string[] {
+  return text.split(/[\s,]+/).filter(Boolean)
+}
+
 /** Quotes CSV cells and stops spreadsheets from running a value as a formula. */
 export function csv(rows: (string | number)[][]): string {
   return rows

@@ -59,15 +59,16 @@ func traceCommand() *cobra.Command {
 }
 
 func healthCommand() *cobra.Command {
+	var selectors []string
 	var asJSON bool
 	command := &cobra.Command{
-		Use: "health <domain>", Short: "Check delegation, DNSSEC, CAA, and email records", Args: cobra.ExactArgs(1),
+		Use: "health <domain>", Short: "Check email records, the website certificate, delegation, and DNSSEC", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t, err := target.Parse(args[0])
 			if err != nil {
 				return err
 			}
-			result, err := diagnostic.Health(cmd.Context(), t)
+			result, err := diagnostic.Health(cmd.Context(), t, selectors)
 			if err != nil {
 				return err
 			}
@@ -80,6 +81,7 @@ func healthCommand() *cobra.Command {
 			return nil
 		},
 	}
+	command.Flags().StringSliceVar(&selectors, "dkim-selector", nil, "DKIM selector to check as well as the common ones (repeatable)")
 	command.Flags().BoolVar(&asJSON, "json", false, "Write JSON output")
 	return command
 }

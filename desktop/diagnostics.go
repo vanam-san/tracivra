@@ -221,12 +221,13 @@ func (d *Diagnostics) TCP(ctx context.Context, input string, port int, family st
 	return diagnostic.TCPConnect(ctx, t, port, family, "system")
 }
 
-func (d *Diagnostics) Health(ctx context.Context, input string) (diagnostic.HealthResult, error) {
+// Health also tries the given DKIM selectors, which DNS cannot list.
+func (d *Diagnostics) Health(ctx context.Context, input string, selectors []string) (diagnostic.HealthResult, error) {
 	t, _, err := begin(input)
 	if err != nil {
 		return diagnostic.HealthResult{}, err
 	}
-	return diagnostic.Health(ctx, t)
+	return diagnostic.Health(ctx, t, selectors)
 }
 
 func message(err error) string {

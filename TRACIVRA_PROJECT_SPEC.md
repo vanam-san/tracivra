@@ -111,6 +111,7 @@ A true test originating from remote locations requires a remote probe service, u
 ### In scope for v1
 
 - A desktop app with Overview, DNS, Resolver Compare, Registration, Ping and Route, Domain Health, and Settings views.
+- Domain health covers MX, SPF, DKIM, DMARC, the TLS certificate on port 443, delegation, DNSSEC, and CAA, with a suggested fix for each problem.
 - Route tracing, DNS delegation tracing, domain health checks, TCP connect tests, DNS over TLS, and DNS over HTTPS.
 - One TUI application with Overview, DNS, Resolver Compare, Registration, Ping, and Settings/Help views.
 - Domain, hostname, IPv4, IPv6, and URL-to-host normalization.

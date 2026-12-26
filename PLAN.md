@@ -9,6 +9,7 @@
 | 4. JSON output, packaging, documentation | Done |
 | 5. Route and delegation tracing, domain health, TCP connect, encrypted DNS | Done |
 | 6. Desktop app for Windows, Ubuntu, and Fedora | Done |
+| 7. DKIM, TLS certificate, and suggested fixes in domain health | Done |
 
 ## Decisions
 
@@ -19,6 +20,7 @@
 
 ## Open items
 
+- Certificates on mail servers. Many networks block port 25, so results would often be unavailable.
 - Sign the Windows installer and the Linux packages.
 - Desktop packages for arm64.
 - macOS, if it becomes a target again.

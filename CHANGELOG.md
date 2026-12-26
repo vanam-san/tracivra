@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Domain health checks DKIM keys at common selectors and at any you enter, and the TLS certificate's expiry, hostname, and trust on port 443.
+- A suggested fix for each health check that needs review or fails.
+- `tracivra health --dkim-selector`.
+
+### Changed
+
+- Domain health now connects to the target on port 443. It requests no page.
+- SPF fails when the record ends with `+all`, and needs review when it has no `all` or `redirect`. `tracivra health` exits with an error on any failed check, including certificate failures.
+
 ## 1.0.0 (2026-12-24)
 
 ### Added

@@ -157,7 +157,10 @@ func TestHealthReport(t *testing.T) {
 		"spf.test":            {"v=spf1 a:one.test a:two.test ~all"},
 		"_dmarc.example.test": {"v=DMARC1; p=none"},
 	}}
-	result, err := fakeInternet(t).health(t.Context(), target.Target{Name: "example.test"}, mail, time.Now())
+	now := time.Now()
+	authority := newAuthority(t, now)
+	probe := certificateProbe{dial: serveCertificate(authority.issue(t, "example.test", now.Add(-time.Hour), now.AddDate(0, 0, 90))), roots: authority.pool()}
+	result, err := fakeInternet(t).health(t.Context(), target.Target{Name: "example.test"}, mail, probe, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +168,7 @@ func TestHealthReport(t *testing.T) {
 		"Delegation": CheckPass, "Responses": CheckPass, "SOA serial": CheckPass, "Network diversity": CheckReview,
 		"DS and DNSKEY": CheckPass, "Signature": CheckPass, "CAA": CheckPass,
 		"MX": CheckPass, "SPF": CheckPass, "DMARC": CheckReview, "MTA-STS record": CheckInfo,
+		"DKIM": CheckInfo, "TLS expiry": CheckPass, "TLS hostname": CheckPass, "TLS trust": CheckPass,
 	}
 	if len(result.Checks) != len(want) {
 		t.Fatalf("got %d checks: %+v", len(result.Checks), result.Checks)
@@ -180,7 +184,11 @@ func TestHealthReport(t *testing.T) {
 			t.Error(check.Detail)
 		}
 	}
-	if _, err := fakeInternet(t).health(t.Context(), target.Target{Name: "gone.test"}, mail, time.Now()); err == nil || !strings.Contains(err.Error(), "NXDOMAIN") {
+	requireFixes(t, result.Checks)
+	if text := result.String(); !strings.Contains(text, "Fix: Read the reports first") {
+		t.Error(text)
+	}
+	if _, err := fakeInternet(t).health(t.Context(), target.Target{Name: "gone.test"}, mail, probe, nil, now); err == nil || !strings.Contains(err.Error(), "NXDOMAIN") {
 		t.Fatalf("missing domain: %v", err)
 	}
 }

@@ -7,6 +7,8 @@ import Stats from '@/components/Stats.vue'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
 import TaskView from '@/components/TaskView.vue'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useWorkspace } from '@/composables/useWorkspace'
 
 const app = useWorkspace()
@@ -42,31 +44,50 @@ const stats = computed(() => [
     title="Domain health"
     :description="
       data
-        ? `DNS setup checks for ${data.zone}, with the evidence behind each one.`
-        : 'DNS setup checks, asked directly of the domain\'s own name servers.'
+        ? `Email, certificate, and DNS checks for ${data.zone}, with a suggested fix for each problem.`
+        : 'Email, certificate, and DNS checks on one page, with a suggested fix for each problem.'
     "
   />
   <Problem v-if="app.isIP" title="Domain health needs a domain name">
-    The current target is an IP address. Enter a domain to check its name
-    servers, DNSSEC, and email records.
+    The current target is an IP address. Enter a domain to check its email
+    records, certificate, and name servers.
   </Problem>
   <template v-else>
-    <div>
+    <form
+      class="flex flex-wrap items-end gap-3"
+      @submit.prevent="app.runHealth()"
+    >
+      <div class="grid basis-72 gap-2">
+        <Label for="dkim-selectors">DKIM selectors (optional)</Label>
+        <Input
+          id="dkim-selectors"
+          v-model="app.form.selectors"
+          class="h-9 bg-card font-mono"
+          placeholder="s1, mail2026"
+          aria-describedby="health-note"
+          :disabled="app.health.state.status === 'running'"
+        />
+      </div>
       <Button
         v-if="app.health.state.status === 'running'"
+        type="button"
         size="lg"
         variant="outline"
         @click="app.health.cancel()"
         >Cancel</Button
       >
-      <Button v-else size="lg" @click="app.runHealth()">{{
+      <Button v-else type="submit" size="lg">{{
         data ? 'Run checks again' : 'Run checks'
       }}</Button>
-    </div>
+      <p id="health-note" class="basis-full text-sm text-muted-foreground">
+        Common selectors are always tried. The check also connects to the target
+        on port 443 to read its certificate.
+      </p>
+    </form>
     <TaskView
       :state="app.health.state"
-      idle="Select Run checks to test delegation, DNSSEC, and email records."
-      running="Asking each name server…"
+      idle="Select Run checks to test email records, the certificate, and name servers."
+      running="Checking email records, the certificate, and name servers…"
       @retry="app.runHealth()"
     >
       <div class="grid gap-5">
@@ -83,6 +104,10 @@ const stats = computed(() => [
               </StatusBadge>
               <span class="font-medium">{{ check.name }}</span>
               <span class="wrap-anywhere">{{ check.detail }}</span>
+              <p v-if="check.fix" class="wrap-anywhere sm:col-start-3">
+                <strong class="font-medium">Suggested fix:</strong>
+                {{ check.fix }}
+              </p>
             </li>
           </ul>
         </Panel>

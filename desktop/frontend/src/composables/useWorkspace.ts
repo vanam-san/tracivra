@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { errorText, useTask } from '@/composables/useTask'
 import { findings, headline, type View } from '@/lib/findings'
+import { splitList } from '@/lib/format'
 import {
   backend,
   type CompareResult,
@@ -62,6 +63,7 @@ function createWorkspace() {
     family: 'auto',
     probes: '10',
     interval: '1000',
+    selectors: '',
   })
   // Compare names third parties, so it starts unticked.
   const selected = reactive<Record<CheckId, boolean>>({
@@ -82,6 +84,7 @@ function createWorkspace() {
   let pingRun = ''
   let routeRun = ''
   let runs = 0
+  let checkedSelectors = ''
   function listen() {
     backend.onPing((update) => {
       if (update.run === pingRun)
@@ -108,6 +111,8 @@ function createWorkspace() {
         tasks.forEach((task) => task.reset())
         form.record = next.kind === 'ip' ? 'PTR' : settings.value.record_type
         form.compareRecord = form.record
+        // Selectors belong to one domain. Keep only what was typed since the last check.
+        if (form.selectors === checkedSelectors) form.selectors = ''
       }
       target.value = next
       return true
@@ -171,7 +176,9 @@ function createWorkspace() {
   }
   async function runHealth() {
     const name = await ready()
-    if (name && !isIP.value) await health.run(() => backend.Health(name))
+    if (!name || isIP.value) return
+    checkedSelectors = form.selectors
+    await health.run(() => backend.Health(name, splitList(form.selectors)))
   }
 
   const checks = {

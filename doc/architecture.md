@@ -24,7 +24,7 @@ flowchart TD
   diag --> dns[(System and chosen<br/>DNS resolvers)]
   diag --> auth[(Root, registry, and<br/>authoritative name servers)]
   diag --> rdap[(IANA bootstrap,<br/>RDAP, WHOIS)]
-  diag --> host[(Target host<br/>ICMP and TCP)]
+  diag --> host[(Target host<br/>ICMP, TCP, and TLS)]
   config --> disk[(User config folder)]
 ```
 

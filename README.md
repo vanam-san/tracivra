@@ -19,7 +19,7 @@
   <a href="https://github.com/vanam-san/tracivra/releases/latest"><strong>Download the latest release</strong></a>
 </p>
 
-![Tracivra overview of github.com, with finished checks, one item to review, and a ping chart](docs/images/overview.png)
+![Tracivra overview of github.com, with finished checks, three items to review, and a ping chart](docs/images/overview.png)
 
 Tracivra answers the questions that come up when a site or server misbehaves. What do its DNS records say? Do public resolvers agree? Who registered it, and when does it expire? Does it reply from here?
 
@@ -34,7 +34,7 @@ It keeps measurements apart that other tools often mix. DNS query time, ICMP pin
 | **Resolver compare** | The same question sent to several resolvers, with their answers and timing side by side |
 | **Registration** | Registrar, dates, status, and name servers from RDAP, with WHOIS as fallback |
 | **Ping and route** | Live ICMP chart, packet loss, jitter, and a hop-by-hop route |
-| **Domain health** | Delegation, DNSSEC, CAA, MX, SPF, and DMARC checks, each with its evidence |
+| **Domain health** | MX, SPF, DKIM, DMARC, TLS certificate, delegation, DNSSEC, and CAA checks on one page, with a suggested fix for each problem |
 
 Results can be exported as JSON, and DNS records copied as CSV. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to reach any view or action from the keyboard.
 
@@ -46,7 +46,7 @@ Every result below came from a real check of a public domain.
 | --- | --- |
 | ![MX records for debian.org with DNSSEC status and the delegation path](docs/images/dns.png) | ![Three resolvers giving matching MX answers for debian.org, with timing](docs/images/compare.png) |
 | DNS lookup and delegation trace | Resolver compare |
-| ![Registrar, dates, and name servers for github.com](docs/images/registration.png) | ![Health checks for github.com, with one item to review](docs/images/health.png) |
+| ![Registrar, dates, and name servers for github.com](docs/images/registration.png) | ![Email record checks for github.com, with a suggested fix for each weak DKIM key](docs/images/health.png) |
 | Registration | Domain health |
 | ![Ping chart for github.com with loss, median, and jitter](docs/images/ping.png) | ![Command menu listing recent targets](docs/images/command.png) |
 | Ping | Command menu with recent targets |
@@ -86,7 +86,10 @@ tracivra ping example.com --count 4
 tracivra trace example.com
 tracivra tcp example.com --port 443
 tracivra health example.com
+tracivra health example.com --dkim-selector mail2026
 ```
+
+`tracivra health` exits with an error when any check fails. DNS cannot list DKIM selectors, so it tries common ones. Add yours with `--dkim-selector`.
 
 Run `tracivra --help` for every command and option.
 
@@ -102,7 +105,8 @@ Settings are stored in `%AppData%\tracivra` on Windows and `~/.config/tracivra` 
 | Check | Contacts |
 | --- | --- |
 | DNS lookup | The resolver you choose |
-| Delegation trace and domain health | Root, registry, and the domain's own name servers |
+| Delegation trace | Root, registry, and the domain's own name servers |
+| Domain health | The same name servers, your system resolver, and the target on port 443 to read its certificate. No page is requested. |
 | Registration | IANA, then the registry's RDAP or WHOIS service |
 | Ping, route, and TCP | The target, and the routers on the way to it |
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findings, headline } from '@/lib/findings'
-import { answerKey, csv, layoutChart, ms } from '@/lib/format'
+import { answerKey, csv, layoutChart, ms, splitList } from '@/lib/format'
 import type {
   DNSResult,
   HealthResult,
@@ -111,6 +111,10 @@ describe('format', () => {
     expect(csv([['a,b', '=1+1', 'say "hi"', 5]])).toBe(
       `"a,b",'=1+1,"say ""hi""",5`,
     )
+  })
+  it('splits typed selectors at commas and spaces', () => {
+    expect(splitList(' s1, mail2026  k1,')).toEqual(['s1', 'mail2026', 'k1'])
+    expect(splitList('')).toEqual([])
   })
   it('formats small and missing times', () => {
     expect([ms(0.04), ms(18.26), ms(145.3), ms(undefined)]).toEqual([

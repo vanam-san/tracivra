@@ -49,7 +49,7 @@ CI tests every push to `master` and every pull request on Windows and Ubuntu. It
 To publish a release:
 
 1. Add an entry to `CHANGELOG.md`, headed `## 1.2.3 (YYYY-MM-DD)`. It becomes the release notes.
-2. Add the release to `doc/releases.md`, then push to `master` and wait for CI to pass.
+2. Add the release to `doc/releases.md`, then push to `master` and wait for CI to pass. The release stops if CI has not passed for the tagged commit.
 3. Push the version tag:
 
 ```bash

@@ -8,7 +8,26 @@ permissions:
   contents: read
 
 jobs:
+  # CI already ran the Go tests and the Ubuntu desktop checks, so they are not repeated here.
+  ci-passed:
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a passing CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
+          if [[ "$passed" -eq 0 ]]; then
+            echo "::error::CI has not passed for $GITHUB_SHA. Wait for it to pass, then re-run this workflow."
+            exit 1
+          fi
+
   packages:
+    needs: ci-passed
     strategy:
       matrix:
         include:
@@ -21,7 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t tracivra-${{ matrix.image }} -f docker/${{ matrix.image }}.Dockerfile docker
-      - run: docker run --rm -v "$PWD:/src:ro" tracivra-${{ matrix.image }} bash /src/scripts/in-container.sh check
+      - name: Check the desktop app on Fedora, which CI does not cover
+        if: matrix.image == 'fedora'
+        run: docker run --rm -v "$PWD:/src:ro" tracivra-fedora bash /src/scripts/in-container.sh check
       - run: |
           mkdir -p dist
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" tracivra-${{ matrix.image }} \
@@ -44,9 +65,8 @@ jobs:
         with:
           go-version: '1.26'
           check-latest: true
-      - name: Test and scan
+      - name: Scan for known vulnerabilities
         run: |
-          go test ./...
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           govulncheck ./...
           cd desktop
